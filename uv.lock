@@ -206,6 +206,7 @@ wheels = [
 name = "homelab"
 version = "0.1.0"
 source = { virtual = "." }
+default-groups = ["cloudflare", "dev"]
 
 [package.dev-dependencies]
 cloudflare = [
