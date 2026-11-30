@@ -1,11 +1,14 @@
 """Answers GitHub's push webhook by ringing the deployer (docs/architecture.md, "Deploys").
 
-Any POST /ring writes the ring file, which deploy-main.path watches. It uses no header or body:
-a ring only makes the deployer fetch main from GitHub, so a forged one deploys nothing new.
+A POST /ring signed with the webhook's secret (GitHub's X-Hub-Signature-256) writes the ring file,
+which deploy-main.path watches; anything else rings nothing. A push payload past
+RequestHandler.body_max fails the check and waits for deploy-main.timer.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
 import time
@@ -26,6 +29,12 @@ class Doorbell(telemetry.RequestHandler):
     def do_POST(self) -> None:
         if self.path != "/ring":
             self._answer(404)
+            return
+        key = telemetry.secret("github_webhook_secret").encode()
+        mac = hmac.new(key, self.body, hashlib.sha256).hexdigest()
+        header = self.headers.get("X-Hub-Signature-256", "").encode(errors="replace")
+        if not hmac.compare_digest(b"sha256=" + mac.encode(), header):
+            self._answer(401)
             return
         try:
             # Its content changes, so PathModified fires even on a bind mount.

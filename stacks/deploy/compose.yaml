@@ -21,6 +21,8 @@ services:
       - ./doorbell.py:/doorbell.py:ro
       - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro
       - /home/colin/.local/state/homelab/ring:/ring
+    secrets:
+      - github_webhook_secret
     labels:
       homelab.config-hash: ${CONFIG_HASH_DOORBELL:-}
     # Answered at all: a POST to / gets 404; /ring would deploy.
@@ -33,6 +35,11 @@ services:
     # Only the tunnel's network, which has no way out: deploy.colincheung.dev/ring reaches it as doorbell:8080.
     networks:
       - tunnel
+
+# Files on the Beelink, copied from Bitwarden (docs/recovery.md).
+secrets:
+  github_webhook_secret:
+    file: ../../secrets/github_webhook_secret
 
 networks:
   # Owned by the tunnel stack.
