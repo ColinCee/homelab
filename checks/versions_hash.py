@@ -54,8 +54,12 @@ URLS: dict[str, Callable[[str], str]] = {
     "UV": lambda v: f"{GH}/astral-sh/uv/releases/download/{v}/uv-x86_64-unknown-linux-gnu.tar.gz",
     "JDK": _jdk,
     "MISE": lambda v: f"{GH}/jdx/mise/releases/download/{v}/mise-{v}-linux-x64",
-    "BUN": lambda v: f"{GH}/oven-sh/bun/releases/download/bun-v{v}/bun-linux-x64.zip",
-    "PNPM": lambda v: f"{GH}/pnpm/pnpm/releases/download/v{v}/pnpm-linux-x64.tar.gz",
+    "BUN": lambda v: (
+        f"{GH}/oven-sh/bun/releases/download/bun-v{v.removeprefix('bun-v')}/bun-linux-x64.zip"
+    ),
+    "PNPM": lambda v: (
+        f"{GH}/pnpm/pnpm/releases/download/v{v.removeprefix('v')}/pnpm-linux-x64.tar.gz"
+    ),
     "DOCKER": lambda v: (
         f"https://download.docker.com/linux/static/stable/x86_64/docker-{v.removeprefix('v')}.tgz"
     ),

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from checks.versions_hash import VERSIONS, problems
+from checks.versions_hash import URLS, VERSIONS, problems
 from conftest import ROOT, commit, git
 
 RIGHT = "a" * 64
@@ -87,3 +87,10 @@ def test_the_python_build_standalone_asset_is_named_by_python_version_and_tag(ba
         "https://github.com/astral-sh/python-build-standalone/releases/download/20261110"
         "/cpython-3.15.2%2B20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
     ]
+
+
+def test_a_version_written_bare_or_as_its_release_tag_downloads_the_same_file() -> None:
+    # CI judges a pull request with main's copy of this file, so the one moving a pin to its tag
+    # form is judged by the URL builder from before.
+    assert URLS["BUN"]("1.4.5") == URLS["BUN"]("bun-v1.4.5")
+    assert URLS["PNPM"]("12.23.0") == URLS["PNPM"]("v12.23.0")
