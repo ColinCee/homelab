@@ -22,6 +22,7 @@ FOLDERS = {
     "beelink": "the host's own system setup and health jobs",
     "checks": "what a pull request must pass",
     "tailnet": "who may reach what on the tailnet",
+    "problems": "costs agents met that nobody has fixed yet",
 }
 
 # Each entry fails once it is fixed, so these only shrink.
