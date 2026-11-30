@@ -20,9 +20,6 @@ VERSIONS = "ci-runner/versions.env"
 SCRIPT = "checks/versions_hash.py"
 LINE = re.compile(r"([A-Z]+)_(VERSION|SHA256|PYTHON)=(\S+)")
 GH = "https://github.com"
-# Renovate cannot move these hashes: docker and node are not GitHub release assets, and Temurin's
-# asset names change with each JDK tag. Their updates fail here until the printed hash is pasted in.
-HAND_MOVED = {"DOCKER", "JDK", "NODE"}
 
 
 def _jdk(v: str) -> str:

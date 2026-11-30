@@ -5,6 +5,6 @@ Documentation=https://github.com/ColinCee/homelab/blob/main/docs/architecture.md
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I %h/code/homelab/stacks/observability/dependency_prs.py
-# One GitHub call, retried up to three times.
+# Room for telemetry.http's three 30 s tries.
 TimeoutStartSec=3min
 Nice=10

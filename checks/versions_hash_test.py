@@ -3,11 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from checks.versions_hash import HAND_MOVED, URLS, VERSIONS, problems
+from checks.versions_hash import URLS, VERSIONS, problems
 from conftest import ROOT, commit, git
 
 RIGHT = "a" * 64
 OLD = f"GH_VERSION=v2.0.0\nGH_SHA256={'0' * 64}\nPYTHON_VERSION=3.15\n"
+# Renovate cannot move these hashes: docker and node are not GitHub release assets, and Temurin's
+# asset names change with each JDK tag. Their updates fail the check until its hash is pasted in.
+HAND_MOVED = {"DOCKER", "JDK", "NODE"}
 GH_URL = "https://github.com/cli/cli/releases/download/v2.1.0/gh_2.1.0_linux_amd64.tar.gz"
 
 
