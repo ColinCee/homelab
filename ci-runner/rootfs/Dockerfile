@@ -109,10 +109,10 @@ ARG GITLEAKS_SHA256
 RUN curl -fsSL -o /usr/local/bin/mise \
       "https://github.com/jdx/mise/releases/download/${MISE_VERSION}/mise-${MISE_VERSION}-linux-x64" \
  && echo "${MISE_SHA256}  /usr/local/bin/mise" | sha256sum -c --quiet \
- && curl -fsSL -o /tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip" \
+ && curl -fsSL -o /tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/${BUN_VERSION}/bun-linux-x64.zip" \
  && echo "${BUN_SHA256}  /tmp/bun.zip" | sha256sum -c --quiet \
  && unzip -qj /tmp/bun.zip bun-linux-x64/bun -d /usr/local/bin && rm /tmp/bun.zip \
- && curl -fsSL -o /tmp/pnpm.tgz "https://github.com/pnpm/pnpm/releases/download/v${PNPM_VERSION}/pnpm-linux-x64.tar.gz" \
+ && curl -fsSL -o /tmp/pnpm.tgz "https://github.com/pnpm/pnpm/releases/download/${PNPM_VERSION}/pnpm-linux-x64.tar.gz" \
  && echo "${PNPM_SHA256}  /tmp/pnpm.tgz" | sha256sum -c --quiet \
  && mkdir /usr/local/lib/pnpm && tar -xzf /tmp/pnpm.tgz -C /usr/local/lib/pnpm && rm /tmp/pnpm.tgz \
  && ln -s /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm \

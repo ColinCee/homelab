@@ -1,0 +1,10 @@
+[Unit]
+Description=Write when the oldest open Renovate pull request was opened
+Documentation=https://github.com/ColinCee/homelab/blob/main/docs/architecture.md#monitoring-and-alerts
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/code/homelab/stacks/observability/dependency_prs.py
+# One GitHub call, retried up to three times.
+TimeoutStartSec=3min
+Nice=10

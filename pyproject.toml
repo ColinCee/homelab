@@ -64,7 +64,7 @@ extra-paths = [
 [tool.ty.rules]
 missing-type-argument = "error"
 unsound-assignment = "error"
-unsound-return-statement = "error"
+unsound-return = "error"
 unsound-yield = "error"
 
 [tool.ty.terminal]
