@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import http.client
 import threading
 from collections.abc import Iterator
@@ -117,31 +119,46 @@ def test_a_force_pushed_main_is_refused(lab: Lab) -> None:
     assert "homelab_main_deploy_behind 1" in lab.metrics.read_text()
 
 
+KEY = b"webhook-key"
+# As big as a real push payload: an unread body would reset the reply.
+PUSH = b"x" * 25_000
+
+
 @pytest.fixture
 def bell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[int, Path]]:
     ring = tmp_path / "rung"
+    (tmp_path / "github_webhook_secret").write_bytes(KEY + b"\n")
     monkeypatch.setattr(doorbell, "RING", ring)
+    monkeypatch.setattr(doorbell.telemetry, "SECRETS", tmp_path)
     server = ThreadingHTTPServer(("127.0.0.1", 0), doorbell.Doorbell)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server.server_port, ring
     server.shutdown()
 
 
-def ask(port: int, method: str, path: str) -> int:
+def sign(key: bytes, body: bytes) -> str:
+    return "sha256=" + hmac.new(key, body, hashlib.sha256).hexdigest()
+
+
+def ask(port: int, method: str, path: str, signature: str | None = None) -> int:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    # As big as a real push payload: an unread body would reset the reply.
-    connection.request(method, path, body=b"x" * 25_000)
+    headers = {} if signature is None else {"X-Hub-Signature-256": signature}
+    connection.request(method, path, body=PUSH, headers=headers)
     return connection.getresponse().status
 
 
-def test_only_a_post_to_ring_rings(bell: tuple[int, Path]) -> None:
+def test_only_a_signed_post_to_ring_rings(bell: tuple[int, Path]) -> None:
     port, ring = bell
     assert ask(port, "GET", "/ring") == 404
-    assert ask(port, "POST", "/other") == 404
+    assert ask(port, "POST", "/other", sign(KEY, PUSH)) == 404
+    assert ask(port, "POST", "/ring") == 401
+    assert ask(port, "POST", "/ring", sign(b"wrong", PUSH)) == 401
+    assert ask(port, "POST", "/ring", sign(KEY, PUSH[1:])) == 401
+    assert ask(port, "POST", "/ring", "sha256=00e9") == 401
     assert not ring.exists()
-    assert ask(port, "POST", "/ring") == 202
+    assert ask(port, "POST", "/ring", sign(KEY, PUSH)) == 202
     first = ring.read_text()
-    assert ask(port, "POST", "/ring") == 202
+    assert ask(port, "POST", "/ring", sign(KEY, PUSH)) == 202
     assert ring.read_text() != first
 
 

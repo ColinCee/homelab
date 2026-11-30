@@ -7,7 +7,7 @@ sections; hand steps after a failure are in [recovery](recovery.md).
 
 ## Deploys
 
-- **Merging is deploying.** GitHub's push webhook (no secret, set by hand) rings the
+- **Merging is deploying.** GitHub's push webhook (signed, set by hand) rings the
   [doorbell](../stacks/deploy/doorbell.py) through the tunnel.
   [`deploy-main`](../stacks/deploy/deploy_main.py), on each ring and every 15 minutes, fetches `main`, refuses one
   that dropped the deployed commit, and runs [`deploy.sh`](../stacks/deploy/deploy.sh) for stacks changed since the last
