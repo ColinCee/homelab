@@ -32,6 +32,7 @@ JSON_SETTINGS: dict[str, tuple[str, str] | None] = {
     # Our Python services: test_python_services_log_through_the_json_formatter.
     "python": None,
     "homelab/backup": None,
+    "homelab/cloudflare": None,
     "homelab/public-stats": None,
 }
 # No JSON setting: Alloy wraps their lines (config.alloy, loki.process "docker").
