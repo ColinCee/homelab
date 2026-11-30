@@ -1,0 +1,9 @@
+[Unit]
+Description=Write when the oldest open Renovate pull request was opened, each hour
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

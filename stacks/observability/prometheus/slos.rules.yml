@@ -126,6 +126,26 @@ groups:
             the observability stack.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
+      - alert: dependency-prs-check-stopped
+        expr: |
+          (
+            round((time() - max(last_over_time(node_textfile_mtime_seconds{file=~".*/dependency-prs.prom"}[30m]))) / 60)
+          ) > 76.0
+          or on() max(absent_over_time(node_textfile_mtime_seconds{file=~".*/dependency-prs.prom"}[30m])) * -1
+        for: 5m
+        keep_firing_for: 10m
+        labels:
+          level: week
+        annotations:
+          title: Dependency update check stopped
+          measure: Last update
+          unit: ' min ago'
+          harm: A dependency update stuck open goes unseen while it is stopped.
+          action: Check `systemctl --user status observability-dependency-prs.service` and `journalctl
+            --user -u observability-dependency-prs -n 20` on the Beelink; deploy-main installs it with
+            the observability stack.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'
       - alert: ssd-wear-stale
         expr: |
           (

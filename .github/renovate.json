@@ -48,6 +48,17 @@
       "minimumReleaseAge": "0 days"
     },
     {
+      "description": "Bun tags its releases bun-v1.2.3, which semver cannot read.",
+      "matchPackageNames": ["oven-sh/bun"],
+      "versioning": "regex:^bun-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "python-build-standalone tags are dates, so every release looks major; the hash check and the PBS_PYTHON test guard it.",
+      "matchPackageNames": ["astral-sh/python-build-standalone"],
+      "matchUpdateTypes": ["major"],
+      "automerge": true
+    },
+    {
       "groupName": "uv",
       "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv"]
     },

@@ -78,6 +78,16 @@ slos:
       Check `systemctl --user status observability-failed-units.service` and `systemctl --user list-timers
       observability-failed-units.timer` on the Beelink; deploy-main installs it with the observability stack.
 
+  - alert: dependency-prs-check-stopped
+    level: week
+    title: Dependency update check stopped
+    file: dependency-prs.prom
+    timer: stacks/observability/systemd/observability-dependency-prs.timer
+    harm: A dependency update stuck open goes unseen while it is stopped.
+    action: >-
+      Check `systemctl --user status observability-dependency-prs.service` and `journalctl --user -u
+      observability-dependency-prs -n 20` on the Beelink; deploy-main installs it with the observability stack.
+
   - alert: ssd-wear-stale
     level: week
     title: SSD wear check stopped

@@ -733,6 +733,13 @@ CASES = {
             ),
         ],
     ),
+    "a renovate pull request open a week posts after `for`, one merged before stays quiet": (
+        [("homelab_dependency_pr_oldest_opened_timestamp_seconds", f"{-7 * 86400 + 3600}x200")],
+        [
+            at(179, "dependency-update-stuck"),
+            at(180, "dependency-update-stuck", posts("dependency-update-stuck", "7")),
+        ],
+    ),
     # 16 November 2026, 23:35: a 35 s drop of the home link made one error line, which posted.
     "errors in one hour post nothing, however many": (
         [ALLOY_UP, (f'{ERRORS},service_name="incidents",level="error"}}', "_x5 1x10 7x300")],

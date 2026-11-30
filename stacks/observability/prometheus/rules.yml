@@ -544,6 +544,26 @@ groups:
             (`systemctl --user` for manager "user").
           dashboard: *home
           value: '{{ $value }}'
+      # The oldest open Renovate pull request (../dependency_prs.py, hourly). Renovate merges a passing update within
+      # hours, and one held for Colin (a major, our own image) is his to merge or close, so a week open means stuck.
+      - alert: dependency-update-stuck
+        expr: |
+          max(floor((time() - homelab_dependency_pr_oldest_opened_timestamp_seconds) / 86400)) >= 7
+        for: 2h
+        keep_firing_for: 10m
+        labels:
+          level: week
+        annotations:
+          title: 'A dependency update is stuck'
+          measure: 'Oldest Renovate pull request open (days)'
+          unit: ''
+          harm: 'Dependencies stop updating, so security fixes in them do not reach the homelab.'
+          action: >-
+            Open https://github.com/ColinCee/homelab/pulls/app%2Frenovate?q=is%3Apr+is%3Aopen+sort%3Acreated-asc and
+            read the oldest one's failing check. A versions.env hash: paste the one the check prints. Held for you:
+            merge or close it. Anything else: fix the cause on main, and Renovate rebases it.
+          dashboard: *home
+          value: '{{ $value }}'
       # Errors are bugs (docs/architecture.md): error or fatal lines, as Alloy counts them (config.alloy, loki.process
       # "error_lines"), post once per service when they come back: in two of the last 24 clock hours. A blip, such as
       # a drop of the home link, makes one hour of errors and posts nothing; a fault comes back, so it posts within a

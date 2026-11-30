@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,9 @@ from conftest import ROOT, commit, git
 
 RIGHT = "a" * 64
 OLD = f"GH_VERSION=v2.0.0\nGH_SHA256={'0' * 64}\nPYTHON_VERSION=3.15\n"
+# Renovate cannot move these hashes: docker and node are not GitHub release assets, and Temurin's
+# asset names change with each JDK tag. Their updates fail the check until its hash is pasted in.
+HAND_MOVED = {"DOCKER", "JDK", "NODE"}
 GH_URL = "https://github.com/cli/cli/releases/download/v2.1.0/gh_2.1.0_linux_amd64.tar.gz"
 
 
@@ -94,3 +98,18 @@ def test_a_version_written_bare_or_as_its_release_tag_downloads_the_same_file() 
     # form is judged by the URL builder from before.
     assert URLS["BUN"]("1.4.5") == URLS["BUN"]("bun-v1.4.5")
     assert URLS["PNPM"]("12.23.0") == URLS["PNPM"]("v12.23.0")
+
+
+def test_renovate_moves_every_hash_it_can() -> None:
+    """A plain `# renovate:` marker moves the version but not the hash, so its update fails
+    this check until someone pastes the hash in."""
+    marker = ""
+    plain = set()
+    for line in (ROOT / VERSIONS).read_text().splitlines():
+        if line.startswith("# renovate"):
+            marker = line
+        elif m := re.fullmatch(r"([A-Z]+)_SHA256=\S+", line):
+            if not marker.startswith("# renovate-hash:"):
+                plain.add(m[1])
+            marker = ""
+    assert plain == HAND_MOVED
