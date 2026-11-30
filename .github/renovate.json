@@ -68,6 +68,16 @@
       "matchPackageNames": ["prom/prometheus", "prometheus/prometheus"]
     },
     {
+      "description": "The Pulumi CLI and its Python SDK share a version (stacks/tunnel/cloudflare.Dockerfile).",
+      "groupName": "pulumi",
+      "matchPackageNames": ["pulumi", "pulumi/pulumi-base"]
+    },
+    {
+      "description": "Its minor releases carry breaking changes to resources (docs/adr/0003-cloudflare-config.md), and a merge applies to Cloudflare at once.",
+      "matchPackageNames": ["pulumi-cloudflare"],
+      "automerge": false
+    },
+    {
       "groupName": "alloy",
       "matchPackageNames": ["grafana/alloy"]
     },

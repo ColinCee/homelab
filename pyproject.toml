@@ -10,6 +10,10 @@ requires-python = ">=3.14"
 dependencies = []
 
 [dependency-groups]
+cloudflare = [
+    "pulumi==3.278.0",
+    "pulumi-cloudflare==6.24.0",
+]
 dev = [
     "cryptography==50.0.2",
     "hypothesis>=6.170.15",
@@ -18,6 +22,10 @@ dev = [
     "ty>=0.0.1",
     "yamllint>=1",
 ]
+
+[tool.uv]
+# The tunnel stack's cloudflare service installs only its own group; ty and the tests need both.
+default-groups = ["dev", "cloudflare"]
 
 [tool.ruff]
 target-version = "py314"

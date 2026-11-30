@@ -1,5 +1,5 @@
-# The Beelink's one Cloudflare Tunnel: an outbound connection carrying each public hostname to its service on the
-# `tunnel` network. The routes are set in Cloudflare's dashboard (docs/architecture.md, "Network and access").
+# The Beelink's one Cloudflare Tunnel, an outbound connection carrying each public hostname to its service on the
+# `tunnel` network, and Cloudflare's settings as code (docs/architecture.md, "Network and access").
 services:
   cloudflared:
     image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
@@ -25,10 +25,57 @@ services:
       - observability-otlp
       - observability-read
 
+  cloudflare:
+    build:
+      # The repository root: the image installs uv.lock's cloudflare group.
+      context: ../..
+      dockerfile: stacks/tunnel/cloudflare.Dockerfile
+    image: homelab/cloudflare
+    # Built here only: never pulled, so no registry image of that name can stand in.
+    pull_policy: build
+    restart: unless-stopped
+    command: ["python3", "-I", "/cloudflare.py"]
+    # Passes SIGTERM on (docs/architecture.md, "Deploys").
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+    environment:
+      HOME: /tmp
+      PULUMI_HOME: /tmp/pulumi
+      # Pulumi's user lookup needs it without cgo.
+      USER: cloudflare
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./cloudflare.py:/cloudflare.py:ro
+      - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro
+      - pulumi-state:/pulumi/state
+    secrets:
+      - cloudflare_api_token
+    labels:
+      homelab.config-hash: ${CONFIG_HASH_CLOUDFLARE:-}
+    # Healthy while its loop runs: an apply that hangs past two rounds is a stuck container.
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/alive -mmin -130 | grep -q ."]
+      interval: 60s
+      timeout: 5s
+      start_period: 1m
+      start_interval: 2s
+    # default: its way out to Cloudflare's API.
+    networks:
+      - default
+
 # Files on the Beelink, copied from Bitwarden (docs/recovery.md).
 secrets:
   tunnel_token:
     file: ../../secrets/cf_tunnel_token
+  cloudflare_api_token:
+    file: ../../secrets/cloudflare_api_token
 
 networks:
   # Each published service joins it; it has no way out, so a service reaches the internet only on its own network.
@@ -40,3 +87,7 @@ networks:
     external: true
   observability-read:
     external: true
+
+volumes:
+  # Which Cloudflare objects Pulumi manages; lost, the next apply adopts them again.
+  pulumi-state:

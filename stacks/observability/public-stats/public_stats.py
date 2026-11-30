@@ -55,7 +55,7 @@ STACKS: dict[str, tuple[str, ...]] = {
         "host-metrics",
         "public-stats",
     ),
-    "tunnel": ("cloudflared",),
+    "tunnel": ("cloudflared", "cloudflare"),
 }
 EVERY_S = 300
 # After a failure, sooner: the first push decides whether a deploy's
