@@ -1,0 +1,4 @@
+# Only what cloudflare.Dockerfile copies: the context is the repository root, secrets/ included.
+*
+!pyproject.toml
+!uv.lock

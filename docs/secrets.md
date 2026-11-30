@@ -10,7 +10,7 @@ Names are public; values live in Bitwarden's "Homelab secrets".
 | --- | --- | --- |
 | `agents_password` | observability | Agents' read-only gateway login |
 | `cf_tunnel_token` | tunnel | Runs the Cloudflare Tunnel |
-| `cloudflare_api_token` | tunnel | Changes the zone's rules, DNS, tunnel routes and Access |
+| `cloudflare_api_token` | tunnel | Changes the zone's settings, rules, DNS, routes and Access |
 | `github_webhook_secret` | deploy | Signs GitHub's rings of the doorbell |
 | `grafana_admin_password` | observability | Grafana's admin |
 | `grafana_secret_key` | observability | Grafana's signing key |

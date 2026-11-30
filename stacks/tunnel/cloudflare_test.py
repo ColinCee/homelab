@@ -1,5 +1,6 @@
 import ast
 import asyncio
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -22,9 +23,15 @@ class Cloudflare(pulumi.runtime.Mocks):
     def call(
         self, args: pulumi.runtime.MockCallArgs
     ) -> tuple[dict[str, Any], list[tuple[str, str]] | None]:
-        assert args.token == "cloudflare:index/getZone:getZone"
-        assert args.args["filter"]["name"] == "colincheung.dev"
-        return {"zoneId": "zone-id"}, []
+        if args.token == "cloudflare:index/getZone:getZone":
+            assert args.args["filter"]["name"] == "colincheung.dev"
+            return {"id": "zone-id", "account": {"id": "account-id", "name": "a"}}, []
+        assert (
+            args.token
+            == "cloudflare:index/getZeroTrustTunnelCloudflared:getZeroTrustTunnelCloudflared"
+        )
+        assert args.args["filter"]["name"] == "beelink"
+        return {"id": "tunnel-id"}, []
 
 
 @pytest.fixture
@@ -67,6 +74,18 @@ def test_the_heatmap_is_cached_whatever_its_query_string(cf: Cloudflare) -> None
     }
 
 
+def test_each_public_host_reaches_its_service_through_the_tunnel(cf: Cloudflare) -> None:
+    run_program()
+    assert cf.created["deploy"]["content"] == "tunnel-id.cfargotunnel.com"
+    ingresses = cf.created["routes"]["config"]["ingresses"]
+    assert [(i.get("hostname"), i.get("path"), i["service"]) for i in ingresses] == [
+        ("api.colincheung.dev", None, "http://backend:8000"),
+        ("deploy.colincheung.dev", "^/ring$", "http://doorbell:8080"),
+        ("observe.colincheung.dev", None, "http://gateway:5080"),
+        (None, None, "http_status:404"),
+    ]
+
+
 def untyped_arguments(source: str) -> list[int]:
     """Lines passing a dict to a Cloudflare call: ty names a misspelled key exactly only in Pulumi's
     Args classes, so settings are written in those."""
@@ -88,3 +107,10 @@ def test_settings_are_written_in_pulumis_typed_classes() -> None:
     typed = "cf.RulesetRuleArgs(ratelimit=cf.RulesetRuleRatelimitArgs(period=10))"
     assert untyped_arguments(typed) == []
     assert untyped_arguments(SOURCE.read_text(encoding="utf-8")) == []
+
+
+def test_the_pulumi_cli_is_the_sdks_version() -> None:
+    root = SOURCE.parents[2]
+    cli = re.search(r"pulumi-base:([\d.]+)@", (SOURCE.parent / "cloudflare.Dockerfile").read_text())
+    sdk = re.search(r'"pulumi==([\d.]+)"', (root / "pyproject.toml").read_text())
+    assert cli and sdk and cli[1] == sdk[1]

@@ -1,7 +1,7 @@
 # Cloudflare settings as Pulumi in Python
 
 Chosen: Pulumi's Python SDK with `pulumi-cloudflare`, written in its `...Args` classes, checked by ty and applied by
-the tunnel stack's `cloudflare` service. Measured on Colin's Windows PC on 30 Nov 2026, with a dummy token and no
+the tunnel stack's `cloudflare` service. Measured on a Windows PC on 30 Nov 2026, with a dummy token and no
 writes: median of 5 interleaved runs after a warm-up, the four planted mistakes in the rate limit rule.
 
 ## Lost, and why
@@ -17,8 +17,11 @@ writes: median of 5 interleaved runs after a warm-up, the four planted mistakes 
 
 ## Traps
 
-- A zone ruleset holds all of its phase's rules: one added in the dashboard is removed at the next apply.
+- A zone ruleset holds all of its phase's rules: one added in the dashboard is removed within the hour.
 - `pulumi-cloudflare` follows Cloudflare's Terraform provider, whose 5.29.0 minor listed eight breaking changes, so
   Renovate does not merge it alone.
 - Pulumi uses a provider plugin found on `PATH` as is, which lets its home be a tmpfs in the read-only container.
-- Pulumi's test mocks need an event loop set first: Python 3.14 stopped making one on demand.
+- The provider clears Access settings the code leaves out, so Cloudflare's defaults are written in; it cannot read
+  back two bot settings, so those stay out.
+- Email Routing's forwarding rules name a private inbox, and the tunnel and Access service token hold secrets the
+  state would keep: they stay in the dashboard.

@@ -35,11 +35,11 @@ sections; hand steps after a failure are in [recovery](recovery.md).
   at boot ([`tailscale.conf`](../beelink/docker/tailscale.conf)). Who may reach what is the tailnet policy
   ([`tailscale_policy.py`](../tailnet/tailscale_policy.py)); addresses and `.internal` names are in the
   reaching-homelab-devices skill.
-- Public only through the [tunnel](../stacks/tunnel/compose.yaml), an outbound connection: routes set in Cloudflare's
-  dashboard take `api.colincheung.dev` to `backend:8000` and `deploy.colincheung.dev/ring` to `doorbell:8080` on the
-  `tunnel` network, which has no way out; `observe.colincheung.dev` to the gateway, behind Cloudflare Access.
-- **Cloudflare** settings are code, [`cloudflare.py`](../stacks/tunnel/cloudflare.py), applied each deploy;
-  dashboard edits to them are overwritten ([ADR 0003](adr/0003-cloudflare-config.md)).
+- Public only through the outbound [tunnel](../stacks/tunnel/compose.yaml): routes take
+  `api.colincheung.dev` to `backend:8000` and `deploy.colincheung.dev/ring` to `doorbell:8080` on the `tunnel`
+  network with no way out; `observe.colincheung.dev` to the gateway, behind Cloudflare Access.
+- **Cloudflare** settings, rules, DNS, routes and Access are [code](../stacks/tunnel/cloudflare.py), applied
+  hourly; dashboard edits revert, except mail forwarding's ([ADR 0003](adr/0003-cloudflare-config.md)).
 - Docker's bridge containers and the CI VMs reach the internet, not the host, LAN or tailnet: two nftables tables in
   [`homelab-ci.nft`](../ci-runner/net/homelab-ci.nft). A service that needs
   the host uses host networking, as Home Assistant, the probes and `internal-names` do.

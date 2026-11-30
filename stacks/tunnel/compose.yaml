@@ -25,7 +25,6 @@ services:
       - observability-otlp
       - observability-read
 
-  # Applies cloudflare.py's settings to Cloudflare each time the deploy recreates it, then waits.
   cloudflare:
     build:
       # The repository root: the image installs uv.lock's cloudflare group.
@@ -60,13 +59,13 @@ services:
       - cloudflare_api_token
     labels:
       homelab.config-hash: ${CONFIG_HASH_CLOUDFLARE:-}
-    # Healthy once Cloudflare matches cloudflare.py; the deploy waits for it.
+    # Healthy while its loop runs: an apply that hangs past two rounds is a stuck container.
     healthcheck:
-      test: ["CMD", "test", "-f", "/tmp/applied"]
-      interval: 10s
+      test: ["CMD-SHELL", "find /tmp/alive -mmin -130 | grep -q ."]
+      interval: 60s
       timeout: 5s
-      start_period: 5m
-      start_interval: 5s
+      start_period: 1m
+      start_interval: 2s
     # default: its way out to Cloudflare's API.
     networks:
       - default
@@ -90,5 +89,5 @@ networks:
     external: true
 
 volumes:
-  # Which Cloudflare resources Pulumi manages; rebuilt by importing them (docs/recovery.md).
+  # Which Cloudflare objects Pulumi manages; lost, the next apply adopts them again.
   pulumi-state:
