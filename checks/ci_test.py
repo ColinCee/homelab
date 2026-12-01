@@ -95,8 +95,8 @@ def test_the_pull_request_rules_all_run_and_any_failure_fails_the_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ran: list[str] = []
-    names = ["pins_only", "versions_hash", "time_limits", "agent_scope"]
-    for name, verdict in zip(names, [0, 1, 0, 0], strict=True):
+    names = ["pins_only", "versions_hash", "time_limits", "agent_scope", "signed_images"]
+    for name, verdict in zip(names, [0, 1, 0, 0, 0], strict=True):
         monkeypatch.setattr(ci, name, lambda n=name, v=verdict: ran.append(n) or v)
     assert ci.pull_request_rules() == 1
     assert ran == names
