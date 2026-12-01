@@ -26,7 +26,7 @@ ROOT = HERE.parents[2]
 CATALOGUE = HERE / "slos.yml"
 OUT = HERE / "slos.rules.yml"
 # Every rule file Prometheus loads (prometheus.yml, rule_files), hand-written first.
-RULE_FILES = (HERE / "rules.yml", OUT)
+RULE_FILES = (HERE / "rules.yml", HERE / "intrusion.yml", OUT)
 HOME = "http://grafana.internal/d/home"
 # One missed run, plus slack for the scrape, the textfile read and a slow run.
 LATE_SLACK = 600
@@ -209,7 +209,7 @@ def render(slos: list[Slo]) -> str:
 
 
 def rule_groups() -> list[dict[str, Any]]:
-    """Every group Prometheus loads, from both rule files."""
+    """Every group Prometheus loads."""
     return [g for f in RULE_FILES for g in yaml.safe_load(f.read_text(encoding="utf-8"))["groups"]]
 
 

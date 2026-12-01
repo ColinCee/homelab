@@ -87,6 +87,13 @@ def test_each_public_host_reaches_its_service_through_the_tunnel(cf: Cloudflare)
     ]
 
 
+def test_mail_only_claiming_to_be_from_the_zone_is_held_back(cf: Cloudflare) -> None:
+    run_program()
+    dmarc = cf.created["dmarc"]
+    assert (dmarc["name"], dmarc["type"]) == ("_dmarc.colincheung.dev", "TXT")
+    assert dmarc["content"] == '"v=DMARC1; p=quarantine"'
+
+
 def untyped_arguments(source: str) -> list[int]:
     """Lines passing a dict to a Cloudflare call: ty names a misspelled key exactly only in Pulumi's
     Args classes, so settings are written in those."""

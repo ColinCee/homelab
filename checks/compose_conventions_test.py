@@ -51,6 +51,35 @@ def test_every_service_has_a_memory_limit() -> None:
         assert service.get("mem_limit"), f"{name}: mem_limit, about twice its 30-day peak"
 
 
+# Services that keep capabilities, and why. A public or root service left with Docker's defaults
+# gives whoever takes it over more of the host to try.
+CAPABILITIES = {
+    "home-assistant/homeassistant": "drops NET_RAW alone: not yet run with fewer",
+    "observability/obi": "privileged: eBPF needs the host's kernel",
+}
+# The one capability a service adds back, and why.
+ADDED = {
+    "backup/backup": ("DAC_READ_SEARCH", "reads other users' files to back them up"),
+    "internal-names/proxy": ("NET_BIND_SERVICE", "binds port 80 on the host's network"),
+    "internal-names/dns": ("NET_BIND_SERVICE", "its binary carries it and will not start without"),
+}
+
+
+def test_services_drop_every_capability_unless_listed() -> None:
+    names = {f"{stack.name}/{name}" for stack, name, _ in services()}
+    assert names >= CAPABILITIES.keys() | ADDED.keys()
+    for stack, short, service in services():
+        name = f"{stack.name}/{short}"
+        if name in CAPABILITIES:
+            assert service.get("cap_drop") != ["ALL"], f"{name} drops all now: unlist it"
+            continue
+        assert service.get("cap_drop") == ["ALL"], f"{name}: cap_drop: [ALL], or say why not"
+        added = [ADDED[name][0]] if name in ADDED else []
+        assert service.get("cap_add", []) == added, f"{name}: list what it adds in ADDED"
+        assert service.get("security_opt") == ["no-new-privileges:true"], name
+        assert not service.get("privileged"), name
+
+
 # Services that write outside their volumes and tmpfs mounts, so cannot run read-only yet.
 WRITABLE = {
     # A tmpfs would hide the image's packages; a volume would keep old ones past an image update.

@@ -42,7 +42,8 @@ DKIM = (
 
 class Record(NamedTuple):
     name: str
-    cloudflare_id: str
+    # None until its first apply has made it; then its id goes here, so an empty state adopts it.
+    cloudflare_id: str | None
     host: str
     type: Literal["A", "CNAME", "MX", "NS", "TXT"]
     content: str
@@ -88,6 +89,8 @@ RECORDS = [
         '"v=spf1 include:_spf.mx.cloudflare.net ~all"',
     ),
     Record("dkim", "acc034c02c19997a9bfcffeb1fe344c8", f"cf2024-1._domainkey.{ZONE}", "TXT", DKIM),
+    # Nothing sends mail as the zone, so a receiver holds back mail that only claims to be from it.
+    Record("dmarc", None, f"_dmarc.{ZONE}", "TXT", '"v=DMARC1; p=quarantine"'),
     Record("ns1", "f3e98a936e557207432319095eaa2ae8", ZONE, "NS", "dns1.registrar-servers.com"),
     Record("ns2", "0bc98fa409f74f82f3984c0cd3de8762", ZONE, "NS", "dns2.registrar-servers.com"),
 ]
@@ -235,7 +238,9 @@ def program() -> None:
                 priority=record.priority,
                 ttl=1,
             ),
-            opts=kept(f"{zone.id}/{record.cloudflare_id}"),
+            opts=kept(f"{zone.id}/{record.cloudflare_id}")
+            if record.cloudflare_id
+            else pulumi.ResourceOptions(protect=True),
         )
     for setting, value in SETTINGS.items():
         cf.ZoneSetting(

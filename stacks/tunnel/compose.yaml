@@ -8,6 +8,7 @@ services:
     mem_limit: 128m
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL]
     # Its metrics for the observability stack's Alloy, which reaches it on observability-otlp.
     command: ["tunnel", "--metrics", "0.0.0.0:2000", "run"]
     environment:

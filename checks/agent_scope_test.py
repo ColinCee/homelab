@@ -23,6 +23,8 @@ def _commit(repo: Path, files: list[str]) -> str:
         (["stacks/observability/prometheus/rules.yml", "stacks/observability/rules_test.py"], []),
         (["stacks/observability/grafana/dashboards/disk.json", "docs/architecture.md"], []),
         (["README.md"], []),
+        (["stacks/observability/prometheus/intrusion.yml"],
+         ["stacks/observability/prometheus/intrusion.yml"]),
         (["AGENTS.md"], ["AGENTS.md"]),
         (["stacks/observability/compose.yaml"], ["stacks/observability/compose.yaml"]),
         (["checks/ci.py", "docs/recovery.md"], ["checks/ci.py"]),

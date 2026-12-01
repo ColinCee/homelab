@@ -48,6 +48,12 @@
       "minimumReleaseAge": "0 days"
     },
     {
+      "description": "Both run as root on the host (OBI privileged, Home Assistant on its network), and a digest update is a re-pushed tag with no wait, so theirs wait for Colin.",
+      "matchPackageNames": ["otel/ebpf-instrument", "homeassistant/home-assistant"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": false
+    },
+    {
       "description": "Bun tags its releases bun-v1.2.3, which semver cannot read.",
       "matchPackageNames": ["oven-sh/bun"],
       "versioning": "regex:^bun-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
