@@ -2,7 +2,7 @@
 
 Every secret. Reaching containers: [architecture](architecture.md); restoring: [recovery](recovery.md).
 
-Names are public; values live in Bitwarden's "Homelab secrets", bar Alertmanager's two, made here.
+Names are public; values live in Bitwarden's "Homelab secrets" unless made here.
 [`checks/secrets_listed_test.py`](../checks/secrets_listed_test.py) matches this table to the compose files.
 
 | `secrets/` file | Used by | Gives |
@@ -16,10 +16,10 @@ Names are public; values live in Bitwarden's "Homelab secrets", bar Alertmanager
 | `grafana_admin_password` | observability | Grafana's admin |
 | `grafana_secret_key` | observability | Grafana's signing key |
 | `healthchecks_ping_url` | observability | Incidents relay's dead-man ping |
-| `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics |
+| `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics (made in `agent-control`'s profile) |
 | `incidents_discord_bot_token` | observability | Homelab's Discord bot |
 | `oncall_fire_token` | observability | Starts the on-call routine |
-| `public_stats_key` | observability | Signs the public stats page |
+| `public_stats_key` | observability | Signs public stats |
 | `r2_access_key_id` | backup | R2 login, with the next two |
 | `r2_account_id` | backup | |
 | `r2_secret_access_key` | backup | |
