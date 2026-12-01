@@ -91,7 +91,7 @@ RECORDS = [
     ),
     Record("dkim", "acc034c02c19997a9bfcffeb1fe344c8", f"cf2024-1._domainkey.{ZONE}", "TXT", DKIM),
     # Nothing sends mail as the zone, so a receiver holds back mail that only claims to be from it.
-    # Its id: 4f5a06f123af8ea7522ca54ca05c4b71.
+    # For its cloudflare_id if the state is lost: 4f5a06f123af8ea7522ca54ca05c4b71.
     Record("dmarc", None, f"_dmarc.{ZONE}", "TXT", '"v=DMARC1; p=quarantine"'),
     Record("ns1", "f3e98a936e557207432319095eaa2ae8", ZONE, "NS", "dns1.registrar-servers.com"),
     Record("ns2", "0bc98fa409f74f82f3984c0cd3de8762", ZONE, "NS", "dns2.registrar-servers.com"),
