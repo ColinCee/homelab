@@ -719,7 +719,7 @@ secrets:
     file: ../../secrets/stats_password
   public_stats_key:
     file: ../../secrets/public_stats_key
-  # Empty until it is made in Home Assistant: its scrape fails until then.
+  # Not copied from Bitwarden: empty until it is made in Home Assistant, and its scrape fails until then.
   homeassistant_metrics_token:
     file: ../../secrets/homeassistant_metrics_token
   incidents_discord_bot_token:
