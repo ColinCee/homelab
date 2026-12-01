@@ -1,4 +1,4 @@
-"""Replays the alert rules (rules.yml and slos.rules.yml) over history and counts the Discord posts
+"""Replays the alert rules (slos.py, RULE_FILES) over history and counts the Discord posts
 each would have made, for the noise budget in docs/architecture.md ("Monitoring and alerts"),
 which has the command.
 

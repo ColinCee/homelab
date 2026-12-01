@@ -14,7 +14,8 @@ import re
 import subprocess
 import sys
 
-# Tests run only in CI. AGENTS.md, skills and workflows steer agents and CI, so they stay out.
+# Tests run only in CI. AGENTS.md, skills and workflows steer agents and CI, so they stay out, as
+# do the intrusion alerts (prometheus/intrusion.yml), which would notice a wrong merge.
 DATA = re.compile(
     r"stacks/observability/prometheus/(rules|slos|slos\.rules)\.yml"
     r"|stacks/observability/grafana/dashboards/[\w.-]+\.json"

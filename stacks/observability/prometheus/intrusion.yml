@@ -1,0 +1,75 @@
+# The alerts that notice someone else on the Beelink, held to the same standard and tests as rules.yml. A file of
+# their own, which checks/agent_scope.py leaves out: an agent's pull request that changes them waits for Colin.
+
+groups:
+  # Who changed the Beelink, and what should not be there: the facts the Beelink writes each minute
+  # (beelink/security/security_facts.py, security.prom). An event stays in the file for an hour and fires for its first 10
+  # minutes. A CI-host install by Colin or Renovate is every merge, so only another's posts. The install's author is
+  # the commit's own text, so a forged one is caught only by main's ruleset.
+  - name: intrusion
+    interval: 1m
+    rules:
+      - alert: ci-host-updated
+        expr: |
+          max by (author, commit) (
+            round((time() - homelab_ci_host_install_timestamp_seconds{author!~`Colin Cheung|renovate\[bot\]`}) / 60)
+          ) < 10
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: 'CI host installed another''s commit'
+          measure: 'Installed'
+          unit: ' min ago'
+          harm: >-
+            update.py installs ci-runner/ and beelink/ from main as root, so a commit you did not merge runs with full
+            control of the Beelink.
+          action: >-
+            Read that commit on main and `journalctl -u homelab-ci-update`; if you did not merge it, stop the timer
+            with `sudo systemctl stop homelab-ci-update.timer`.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'
+      - alert: tailscale-device-added
+        expr: |
+          max by (name) (round((time() - homelab_tailscale_device_created_timestamp_seconds) / 3600))
+          and on (name) (
+            max by (name) (homelab_tailscale_device_created_timestamp_seconds{known!="true"})
+            or max by (name) (time() - homelab_tailscale_device_created_timestamp_seconds) < 3600
+          )
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: 'New or unknown Tailscale device'
+          measure: 'Added'
+          unit: ' h ago'
+          harm: >-
+            A device on the tailnet reaches the Beelink's ports, Grafana and SSH as the tailnet's rules allow; one you
+            did not add means someone else holds a login or a key.
+          action: >-
+            If you added or re-added it, run `sudo rm -r /var/lib/homelab-security-facts` on the Beelink, so the next
+            minute's check learns the tailnet as it is (beelink/security/security_facts.py). Otherwise remove it at
+            https://login.tailscale.com/admin/machines and rotate your Tailscale login.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'
+      - alert: ssh-login-elsewhere
+        expr: |
+          max by (user, from, device) (
+            round((time() - homelab_ssh_login_timestamp_seconds{known!="true"}) / 60)
+          ) < 10
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: 'SSH login not from a known device'
+          measure: 'Logged in'
+          unit: ' min ago'
+          harm: 'A shell on the Beelink from another device can read every secret on it.'
+          action: >-
+            Read `journalctl -t sshd -t tailscaled -g "Accepted|ssh-session" --since -1h` on the Beelink. If it was
+            not you, remove the device on the tailnet and the key from ~/.ssh/authorized_keys.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'

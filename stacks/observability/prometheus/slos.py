@@ -26,7 +26,7 @@ ROOT = HERE.parents[2]
 CATALOGUE = HERE / "slos.yml"
 OUT = HERE / "slos.rules.yml"
 # Every rule file Prometheus loads (prometheus.yml, rule_files), hand-written first.
-RULE_FILES = (HERE / "rules.yml", OUT)
+RULE_FILES = (HERE / "rules.yml", HERE / "intrusion.yml", OUT)
 HOME = "http://grafana.internal/d/home"
 # One missed run, plus slack for the scrape, the textfile read and a slow run.
 LATE_SLACK = 600

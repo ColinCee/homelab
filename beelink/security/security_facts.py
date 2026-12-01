@@ -1,4 +1,4 @@
-"""Write what the intrusion alerts read (prometheus/rules.yml, group intrusion) to security.prom:
+"""Write what the intrusion alerts read (prometheus/intrusion.yml) to security.prom:
 the last hour's CI-host installs and SSH logins from the journal, and every tailnet device and when
 it was added.
 Also two host facts for group homelab: whether a reboot waits, and how many security updates

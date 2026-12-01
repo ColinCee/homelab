@@ -7,6 +7,9 @@ services:
     mem_limit: 128m
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL]
+    # The image's binary carries this one, and will not start without it.
+    cap_add: [NET_BIND_SERVICE]
     command: ["-conf", "/etc/coredns/Corefile"]
     ports:
       - "100.100.146.119:53:53/udp"

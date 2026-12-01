@@ -93,7 +93,8 @@ agents as `agents`. Dashboards: the building-dashboards skill.
   ([check](../stacks/telemetry/telemetry_test.py));
 - OBI traces every container but the telemetry path's; a host job with steps (deploy, backup, upkeep, the history
   copy) sends one trace per run, a span per step;
-- every container has a memory limit, runs read-only and has a healthcheck, or is listed with its reason
+- every container has a memory limit, runs read-only with no capabilities and has a healthcheck, or is listed with
+  its reason
   ([check](../checks/compose_conventions_test.py));
 - every metrics file has a promise or a stated reason ([check](../stacks/observability/slos_test.py)).
 
