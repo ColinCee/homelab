@@ -299,7 +299,7 @@ services:
       - healthchecks_ping
       # The gateway's read-only login, for an alert's first log line.
       - agents_password
-      # What Alertmanager sends with each alert.
+      # An alert without it is refused (relay.py, from_alertmanager).
       - alertmanager_password
     volumes:
       - ./incidents/relay.py:/relay.py:ro
@@ -315,7 +315,7 @@ services:
       timeout: 5s
       start_period: 30s
       start_interval: 2s
-    # incidents: only Alertmanager reaches it; incidents-out: its way out to Discord, Anthropic and Healthchecks.io;
+    # incidents: only Alertmanager, with its login, may post; incidents-out: its way out to Discord, Anthropic and Healthchecks.io;
     # incidents-read: the gateway.
     networks:
       - incidents

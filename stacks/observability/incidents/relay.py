@@ -557,6 +557,7 @@ def main() -> None:
                 code = 404
             elif not from_alertmanager(self.headers.get("Authorization"), alertmanager):
                 code = 401
+                log.warning("refused an alert without Alertmanager's login")
             else:
                 try:
                     code = relay.handle(json.loads(self.body))
