@@ -52,7 +52,7 @@ slos:
     file: security.prom
     timer: beelink/security/homelab-security-facts.timer
     late: 3m  # baseline.py, 11-13 Nov: normal at most 1.4 min old
-    harm: CI-host installs, new Tailscale devices and SSH logins go unseen while it is stopped.
+    harm: CI-host installs, new Tailscale devices, SSH logins and new ways in go unseen while it is stopped.
     action: >-
       Check `systemctl status homelab-security-facts.service` on the Beelink; it starts with `sudo
       ci-runner/install_host.py`.

@@ -1,10 +1,11 @@
 """Write what the intrusion alerts read (prometheus/intrusion.yml) to security.prom:
-the last hour's CI-host installs and SSH logins from the journal, and every tailnet device and when
-it was added.
+the last hour's CI-host installs and SSH logins from the journal, every tailnet device and when
+it was added, and every way into the Beelink: Colin's SSH keys, the accounts that can log in and
+the members of the groups that are root in all but name.
 Also two host facts for group homelab: whether a reboot waits, and how many security updates
 wait; unattended-upgrades should clear both within a day.
-A device, or an SSH login's device, is known="true" only if it was on the tailnet at the first run
-(STATE), so the repository names none.
+A device, an SSH login's device or a way in is known="true" only if it was there at the first
+run (STATE, WAYS_STATE), so the repository names none.
 
 A host job, not a container, so no container needs a path to the host or its Tailscale. (Alloy
 reads the journal too, for the log store, without sudo's or tailscaled's lines.) Installed by
@@ -15,6 +16,7 @@ checks stopped" fires.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -26,8 +28,18 @@ from typing import Any
 import telemetry
 
 OUT = Path("/var/lib/homelab-metrics/security.prom")
-# The unit's StateDirectory. Delete it to learn the tailnet as it is now.
+# In the unit's StateDirectory. Delete this file to learn the tailnet as it is now.
 STATE = Path("/var/lib/homelab-security-facts/known-devices.json")
+# Its own file, so learning a new device again (deleting STATE) does not also bless a planted key.
+WAYS_STATE = STATE.with_name("known-ways-in.json")
+# Colin's key files, which the unit binds here: it may not read his home. Root's are not read: sshd
+# refuses root, and the tailnet policy lets Tailscale SSH in as colin alone.
+KEY_FILES = tuple(
+    Path("/run/homelab-facts/colin") / name for name in ("authorized_keys", "authorized_keys2")
+)
+# Whoever is in one can become root with no password.
+ROOT_GROUPS = ("sudo", "docker", "lxd", "admin", "root")
+NO_LOGIN = ("/nologin", "/false", "/sync")
 # Written by packages that need a reboot; gone after one, as /run is in memory.
 REBOOT = Path("/run/reboot-required")
 # apt-check's summary, rewritten after each `apt update` and dpkg run (update-notifier's hook).
@@ -108,8 +120,42 @@ def tailnet(status: dict[str, Any]) -> tuple[dict[str, float], dict[str, str]]:
     return added, names
 
 
+def ways_in(
+    key_files: Iterable[Path] = KEY_FILES,
+    passwd: Path = Path("/etc/passwd"),
+    group: Path = Path("/etc/group"),
+) -> set[str]:
+    """Each way in as `kind name`. A key is named by a hash of its whole line: its options decide
+    what it may do, and sshd reads a key type inside a quoted option as text, so the key alone would
+    let a planted line pass as a known one. A hash, as the line is its writer's text and the name
+    reaches the alert's post."""
+    found: set[str] = set()
+    for path in key_files:
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        except PermissionError:
+            # Keys this user may not read are unseen, which the alert must say.
+            found.add(f"ssh_key unreadable:{path.name}")
+            continue
+        for line in lines.splitlines():
+            if line.strip() and not line.lstrip().startswith("#"):
+                digest = hashlib.sha256(" ".join(line.split()).encode()).hexdigest()
+                found.add(f"ssh_key {digest[:16]}")
+    for line in passwd.read_text(encoding="utf-8", errors="replace").splitlines():
+        fields = line.split(":")
+        if len(fields) >= 7 and (fields[2] == "0" or not fields[6].endswith(NO_LOGIN)):
+            found.add(f"account {fields[0]}")
+    for line in group.read_text(encoding="utf-8", errors="replace").splitlines():
+        fields = line.split(":")
+        if len(fields) >= 4 and fields[0] in ROOT_GROUPS:
+            found |= {
+                f"root_group {fields[0]}:{member}" for member in fields[3].split(",") if member
+            }
+    return found
+
+
 def known_devices(current: Iterable[str], state: Path = STATE) -> set[str]:
-    """The devices on the tailnet when the state was first written; a later one stays unknown."""
+    """What was there when the state was first written; anything later stays unknown."""
     if not state.exists():
         telemetry.replace_file(state, json.dumps(sorted(current)) + chr(10), 0o600)
     return set(json.loads(state.read_text(encoding="utf-8")))
@@ -144,6 +190,18 @@ def render(found: Events, added: dict[str, float], known: Set[str] = frozenset()
     return "\n".join(lines) + "\n"
 
 
+def render_ways_in(ways: Iterable[str], known: Set[str]) -> str:
+    metric = "homelab_way_in"
+    lines = [f"# HELP {metric} A way into the Beelink that exists now.", f"# TYPE {metric} gauge"]
+    for way in sorted(ways):
+        kind, _, name = way.partition(" ")
+        lines.append(
+            f'{metric}{{kind="{kind}",name="{telemetry.label(name)}",'
+            f'known="{str(way in known).lower()}"}} 1'
+        )
+    return "\n".join(lines) + "\n"
+
+
 def host_facts(reboot: Path = REBOOT, updates: Path = UPDATES) -> str:
     """No security metric when apt's summary is missing, unreadable or worded otherwise, so its
     rule fires as no data rather than reading 0; the intrusion facts are written either way."""
@@ -173,7 +231,12 @@ def write(text: str, out: Path = OUT) -> None:
 def main() -> None:
     added, names = tailnet(tailscale_status())
     known = known_devices(added)
-    write(render(events(journal(), names), added, known) + host_facts())
+    ways = ways_in()
+    write(
+        render(events(journal(), names), added, known)
+        + render_ways_in(ways, known_devices(ways, WAYS_STATE))
+        + host_facts()
+    )
 
 
 if __name__ == "__main__":

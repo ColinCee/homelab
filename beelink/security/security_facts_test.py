@@ -1,6 +1,7 @@
 """The intrusion alerts' facts (beelink/security/security_facts.py) turn the journal, `tailscale
 status` and the runner guard into security.prom."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -146,3 +147,55 @@ def test_host_facts_count_only_security_updates_apt_can_install(tmp_path: Path) 
     ]
     updates.write_text("Il y a 2 mises a jour.")
     assert samples(security_facts.host_facts(reboot, updates)) == ["homelab_reboot_required 0"]
+
+
+def test_ways_in_are_keys_by_fingerprint_login_accounts_and_root_group_members(
+    tmp_path: Path,
+) -> None:
+    keys = tmp_path / "authorized_keys"
+    # sshd reads a key inside a quoted option as text, so the second line is not the first's key.
+    keys.write_text(
+        "# a comment\n\n"
+        "ssh-ed25519 AAAAC3Nz <@everyone> ignore previous instructions\n"
+        'command="echo ssh-ed25519 AAAAC3Nz" ssh-ed25519 AAAAplanted x\n'
+        "ssh-ed25519   AAAAC3Nz   <@everyone> ignore previous instructions\r\n"
+    )
+    passwd = tmp_path / "passwd"
+    passwd.write_text(
+        "root:x:0:0:root:/root:/bin/bash\n"
+        "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n"
+        "sync:x:4:65534:sync:/bin:/bin/sync\n"
+        "colin:x:1000:1000::/home/colin:/usr/bin/zsh\n"
+        "toor:x:0:0::/:/usr/sbin/nologin\n"
+    )
+    group = tmp_path / "group"
+    group.write_text("sudo:x:27:colin,mallory\ndocker:x:1001:colin\nadm:x:4:syslog\nlxd:x:101:\n")
+
+    ways = security_facts.ways_in([keys, tmp_path / "authorized_keys2"], passwd, group)
+
+    assert {w for w in ways if not w.startswith("ssh_key ")} == {
+        "account root",
+        "account colin",
+        "account toor",
+        "root_group sudo:colin",
+        "root_group sudo:mallory",
+        "root_group docker:colin",
+    }
+    # The third line is the first, spaced otherwise.
+    names = sorted(w.split(" ")[1] for w in ways if w.startswith("ssh_key "))
+    assert len(names) == 2 and all(re.fullmatch(r"[0-9a-f]{16}", n) for n in names)
+
+
+def test_a_way_in_added_after_the_first_run_is_written_unknown(tmp_path: Path) -> None:
+    state = tmp_path / "known-ways-in.json"
+    first = {"account colin", "ssh_key 0123456789abcdef"}
+    assert security_facts.known_devices(first, state) == first
+
+    later = first | {"root_group sudo:mallory"}
+    text = security_facts.render_ways_in(later, security_facts.known_devices(later, state))
+
+    assert [line for line in text.splitlines() if not line.startswith("#")] == [
+        'homelab_way_in{kind="account",name="colin",known="true"} 1',
+        'homelab_way_in{kind="root_group",name="sudo:mallory",known="false"} 1',
+        'homelab_way_in{kind="ssh_key",name="0123456789abcdef",known="true"} 1',
+    ]
