@@ -2,21 +2,21 @@
 
 Every secret. Reaching containers: [architecture](architecture.md); restoring: [recovery](recovery.md).
 
-Names are public; values live in Bitwarden's "Homelab secrets" unless made here.
+Names are public; values live in Bitwarden's "Homelab secrets" unless a row says where it is made.
 [`checks/secrets_listed_test.py`](../checks/secrets_listed_test.py) matches this table to the compose files.
 
 | `secrets/` file | Used by | Gives |
 | --- | --- | --- |
 | `agents_password` | observability | Agents' read-only gateway login |
 | `alertmanager_password` | observability | Alertmanager's login (`make_login.py`) |
-| `alertmanager_web_config` | observability | Hashed |
+| `alertmanager_web_config` | observability | Its hash (`make_login.py`) |
 | `cf_tunnel_token` | tunnel | Runs the Cloudflare Tunnel |
 | `cloudflare_api_token` | tunnel | Changes the zone's settings, rules, DNS, routes and Access |
 | `github_webhook_secret` | deploy | Signs GitHub's rings of the doorbell |
 | `grafana_admin_password` | observability | Grafana's admin |
 | `grafana_secret_key` | observability | Grafana's signing key |
 | `healthchecks_ping_url` | observability | Incidents relay's dead-man ping |
-| `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics (made in `agent-control`'s profile) |
+| `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics (made in Home Assistant, in `agent-control`'s profile) |
 | `incidents_discord_bot_token` | observability | Homelab's Discord bot |
 | `oncall_fire_token` | observability | Starts the on-call routine |
 | `public_stats_key` | observability | Signs public stats |
