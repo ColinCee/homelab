@@ -7,11 +7,12 @@ it, and fires the agent's routine once; a series that joins later is said in the
 new run, so one cause behind many series (17 November 2026: 22 services at once) is one post and one
 run; repeats change nothing; the last series' end posts Cleared in the same post. The watchdog is
 passed on to Healthchecks.io as a ping, so a dead relay stops the pings, and a failing one stops the
-watchdog (rules.yml). Only Alertmanager reaches it, on a network of their own.
+watchdog (rules.yml). It takes an alert only with Alertmanager's login (from_alertmanager).
 """
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -493,6 +494,13 @@ def _snapshot(firing: list[dict[str, Any]], post: str) -> str:
     )
 
 
+def from_alertmanager(header: str | None, password: str) -> bool:
+    """Whether a request carries Alertmanager's login (alertmanager.yml, http_config). The relay's
+    network is internal, but the host's own network reaches any container, so anything on the
+    Beelink could otherwise post an alert, whose text starts the on-call agent."""
+    return hmac.compare_digest((header or "").encode(), f"Bearer {password}".encode())
+
+
 def _request(url: str, method: str, headers: dict[str, str], body: dict[str, Any] | None) -> Any:  # noqa: ANN401 - Discord's JSON, as its API documents it
     # Two tries at most: Alertmanager stops waiting after about a minute, and retries itself.
     answer = telemetry.http_json(
@@ -515,6 +523,7 @@ def main() -> None:
     routine = os.environ.get("ONCALL_ROUTINE", "")
     healthchecks = telemetry.secret("healthchecks_ping")
     reader = f"agents@homelab.internal:{telemetry.secret('agents_password')}"
+    alertmanager = telemetry.secret("alertmanager_password")
     fire_url = FIRE.format(routine=routine)
 
     def discord(method: str, path: str, body: dict[str, Any] | None) -> Any:  # noqa: ANN401
@@ -546,6 +555,9 @@ def main() -> None:
         def do_POST(self) -> None:
             if self.path != "/alert":
                 code = 404
+            elif not from_alertmanager(self.headers.get("Authorization"), alertmanager):
+                code = 401
+                log.warning("refused an alert without Alertmanager's login")
             else:
                 try:
                     code = relay.handle(json.loads(self.body))
