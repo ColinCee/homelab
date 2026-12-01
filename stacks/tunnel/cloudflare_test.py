@@ -117,7 +117,10 @@ def test_the_pulumi_cli_is_the_sdks_version() -> None:
     assert cli and sdk and cli[1] == sdk[1]
 
 
-def test_the_preview_runs_the_mode_cloudflare_py_answers() -> None:
-    remote = cloudflare_preview.command()[-1]
-    assert remote.endswith("cloudflare python3 - preview")
-    assert 'sys.argv[1:] == ["preview"]' in SOURCE.read_text(encoding="utf-8")
+def test_the_preview_runs_cloudflare_py_in_preview_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[str] = []
+    monkeypatch.setattr(cloudflare, "preview", lambda: ran.append("preview"))
+    monkeypatch.setattr(cloudflare, "main", lambda: ran.append("apply"))
+    remote = cloudflare_preview.command()[-1].split()
+    cloudflare.run(remote[remote.index("-") + 1 :])
+    assert ran == ["preview"]

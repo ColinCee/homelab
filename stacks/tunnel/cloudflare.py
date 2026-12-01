@@ -382,9 +382,13 @@ def preview() -> None:
     log.info(result.change_summary)
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] == ["preview"]:
+def run(args: list[str]) -> None:
+    if args == ["preview"]:
         preview()
     else:
         telemetry.start()
         main()
+
+
+if __name__ == "__main__":
+    run(sys.argv[1:])
