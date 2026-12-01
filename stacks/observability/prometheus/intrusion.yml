@@ -88,9 +88,9 @@ groups:
             An SSH key, a login account or a member of a root group that was not there before lets someone in, or up
             to root, for as long as it stays.
           action: >-
-            On the Beelink, find it: a key is named by the first 16 hex digits of its SHA-256 (`awk '{print $2}'
-            ~/.ssh/authorized_keys | while read k; do echo "$k" | base64 -d | sha256sum; done`), an account by
-            `getent passwd`, a member by `getent group sudo docker lxd`. If you added it, run `sudo rm
+            Read `~/.ssh/authorized_keys`, `getent passwd` and `getent group sudo docker lxd` on the Beelink for what
+            you did not add; a key is named by a hash of its line, and `unreadable` means the file is closed to the
+            check (`chmod 644`). If every one listed is yours, run `sudo rm
             /var/lib/homelab-security-facts/known-ways-in.json`; otherwise remove it and replace every secret.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'

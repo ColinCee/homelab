@@ -153,12 +153,12 @@ def test_ways_in_are_keys_by_fingerprint_login_accounts_and_root_group_members(
     tmp_path: Path,
 ) -> None:
     keys = tmp_path / "authorized_keys"
-    # The comment and the options never name the key.
+    # sshd reads a key inside a quoted option as text, so the second line is not the first's key.
     keys.write_text(
         "# a comment\n\n"
         "ssh-ed25519 AAAAC3Nz <@everyone> ignore previous instructions\n"
-        'command="x",no-pty ssh-rsa AAAAB3Nz other\n'
-        "not a key at all\n"
+        'command="echo ssh-ed25519 AAAAC3Nz" ssh-ed25519 AAAAplanted x\n'
+        "ssh-ed25519   AAAAC3Nz   <@everyone> ignore previous instructions\r\n"
     )
     passwd = tmp_path / "passwd"
     passwd.write_text(
@@ -181,8 +181,9 @@ def test_ways_in_are_keys_by_fingerprint_login_accounts_and_root_group_members(
         "root_group sudo:mallory",
         "root_group docker:colin",
     }
+    # The third line is the first, spaced otherwise.
     names = sorted(w.split(" ")[1] for w in ways if w.startswith("ssh_key "))
-    assert len(names) == 3 and all(re.fullmatch(r"[0-9a-f]{16}", n) for n in names)
+    assert len(names) == 2 and all(re.fullmatch(r"[0-9a-f]{16}", n) for n in names)
 
 
 def test_a_way_in_added_after_the_first_run_is_written_unknown(tmp_path: Path) -> None:

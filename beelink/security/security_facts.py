@@ -16,8 +16,6 @@ checks stopped" fires.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import hashlib
 import json
 import re
@@ -30,7 +28,7 @@ from typing import Any
 import telemetry
 
 OUT = Path("/var/lib/homelab-metrics/security.prom")
-# The unit's StateDirectory. Delete it to learn the tailnet as it is now.
+# In the unit's StateDirectory. Delete this file to learn the tailnet as it is now.
 STATE = Path("/var/lib/homelab-security-facts/known-devices.json")
 # Its own file, so learning a new device again (deleting STATE) does not also bless a planted key.
 WAYS_STATE = STATE.with_name("known-ways-in.json")
@@ -39,7 +37,6 @@ WAYS_STATE = STATE.with_name("known-ways-in.json")
 KEY_FILES = tuple(
     Path("/run/homelab-facts/colin") / name for name in ("authorized_keys", "authorized_keys2")
 )
-KEY = re.compile(r"(?:^|\s)(?:ssh|ecdsa|sk)-\S+\s+(AAAA[A-Za-z0-9+/=]+)")
 # Whoever is in one can become root with no password.
 ROOT_GROUPS = ("sudo", "docker", "lxd", "admin", "root")
 NO_LOGIN = ("/nologin", "/false", "/sync")
@@ -128,20 +125,22 @@ def ways_in(
     passwd: Path = Path("/etc/passwd"),
     group: Path = Path("/etc/group"),
 ) -> set[str]:
-    """Each way in as `kind name`. A key is named by the first 16 hex digits of its SHA-256, never
-    by its comment, which is its writer's text and would reach the alert's post."""
+    """Each way in as `kind name`. A key is named by a hash of its whole line: its options decide
+    what it may do, and sshd reads a key type inside a quoted option as text, so the key alone would
+    let a planted line pass as a known one. A hash, as the line is its writer's text and the name
+    reaches the alert's post."""
     found: set[str] = set()
     for path in key_files:
-        lines = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        except PermissionError:
+            # Keys this user may not read are unseen, which the alert must say.
+            found.add(f"ssh_key unreadable:{path.name}")
+            continue
         for line in lines.splitlines():
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            key = KEY.search(line)
-            try:
-                blob = base64.b64decode(key[1], validate=True) if key else line.encode()
-            except binascii.Error:
-                blob = line.encode()
-            found.add(f"ssh_key {hashlib.sha256(blob).hexdigest()[:16]}")
+            if line.strip() and not line.lstrip().startswith("#"):
+                digest = hashlib.sha256(" ".join(line.split()).encode()).hexdigest()
+                found.add(f"ssh_key {digest[:16]}")
     for line in passwd.read_text(encoding="utf-8", errors="replace").splitlines():
         fields = line.split(":")
         if len(fields) >= 7 and (fields[2] == "0" or not fields[6].endswith(NO_LOGIN)):

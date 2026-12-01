@@ -18,7 +18,7 @@ ReadWritePaths=/var/lib/homelab-metrics
 StateDirectory=homelab-security-facts
 StateDirectoryMode=0700
 ProtectHome=yes
-# Colin's key files alone, where security_facts.py reads them (KEY_FILES); a missing one is skipped.
+# Colin's key files alone, where security_facts.py reads them (KEY_FILES).
 BindReadOnlyPaths=-/home/colin/.ssh/authorized_keys:/run/homelab-facts/colin/authorized_keys
 BindReadOnlyPaths=-/home/colin/.ssh/authorized_keys2:/run/homelab-facts/colin/authorized_keys2
 PrivateTmp=yes
