@@ -62,6 +62,7 @@ AT_ONCE = {
     "ci-host-updated": SECURITY,
     "tailscale-device-added": SECURITY,
     "ssh-login-elsewhere": SECURITY,
+    "way-in-added": SECURITY,
 } | {s.alert: QUERY_WAITS for s in slos.catalogue()[0] if not s.fresh}
 
 
@@ -406,6 +407,24 @@ CASES = {
                 "ssh-login-elsewhere",
                 posts("ssh-login-elsewhere", "1", user="root", **{"from": "203.0.113.9"}),
             ),
+        ],
+    ),
+    "a key added later fires until it goes, one there at the first run does not": (
+        [
+            ('homelab_way_in{kind="ssh_key",name="0123456789abcdef",known="true"}', "1x30"),
+            (
+                'homelab_way_in{kind="ssh_key",name="fedcba9876543210",known="false"}',
+                "_x4 1x5 _x20",
+            ),
+        ],
+        [
+            at(3, "way-in-added"),
+            at(
+                4,
+                "way-in-added",
+                posts("way-in-added", "1", kind="ssh_key", name="fedcba9876543210"),
+            ),
+            at(25, "way-in-added"),
         ],
     ),
     "a failed upkeep fires after `for`, a good one after it clears": (

@@ -49,8 +49,8 @@ groups:
             A device on the tailnet reaches the Beelink's ports, Grafana and SSH as the tailnet's rules allow; one you
             did not add means someone else holds a login or a key.
           action: >-
-            If you added or re-added it, run `sudo rm -r /var/lib/homelab-security-facts` on the Beelink, so the next
-            minute's check learns the tailnet as it is (beelink/security/security_facts.py). Otherwise remove it at
+            If you added or re-added it, run `sudo rm /var/lib/homelab-security-facts/known-devices.json` on the
+            Beelink, so the next minute's check learns the tailnet as it is. Otherwise remove it at
             https://login.tailscale.com/admin/machines and rotate your Tailscale login.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
@@ -71,5 +71,26 @@ groups:
           action: >-
             Read `journalctl -t sshd -t tailscaled -g "Accepted|ssh-session" --since -1h` on the Beelink. If it was
             not you, remove the device on the tailnet and the key from ~/.ssh/authorized_keys.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'
+      - alert: way-in-added
+        expr: |
+          max by (kind, name) (homelab_way_in{known!="true"}) > 0
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: 'New way into the Beelink'
+          measure: 'Present (1 yes)'
+          unit: ''
+          harm: >-
+            An SSH key, a login account or a member of a root group that was not there before lets someone in, or up
+            to root, for as long as it stays.
+          action: >-
+            On the Beelink, find it: a key is named by the first 16 hex digits of its SHA-256 (`awk '{print $2}'
+            ~/.ssh/authorized_keys | while read k; do echo "$k" | base64 -d | sha256sum; done`), an account by
+            `getent passwd`, a member by `getent group sudo docker lxd`. If you added it, run `sudo rm
+            /var/lib/homelab-security-facts/known-ways-in.json`; otherwise remove it and replace every secret.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
