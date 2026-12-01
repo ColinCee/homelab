@@ -23,6 +23,8 @@ services:
       - ALL
     mem_limit: 1g
     # No published port: readers go through the gateway, since it serves admin calls beside its reads.
+    secrets:
+      - alertmanager_password
     labels:
       homelab.config-hash: ${CONFIG_HASH_PROMETHEUS:-}
     # Refused rules stop it at start, which fails the deploy's wait.
@@ -231,6 +233,9 @@ services:
     restart: unless-stopped
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
+      # Its login (alertmanager/make_login.py): the host's own network reaches every container, so its internal
+      # networks alone do not keep a process on the Beelink from its API.
+      - --web.config.file=/run/secrets/alertmanager_web_config
       - --storage.path=/alertmanager
       # One instance: no peers to gossip with.
       - --cluster.listen-address=
@@ -241,18 +246,24 @@ services:
     cap_drop:
       - ALL
     mem_limit: 128m
-    # No published port: its API takes silences and alerts without a login, so only Prometheus and the gateway reach
-    # it (alerting); it reaches nothing outside, only the relay (incidents).
+    # No published port: only Prometheus and the gateway reach it (alerting), with its login; it reaches nothing
+    # outside, only the relay (incidents).
+    secrets:
+      - alertmanager_web_config
+      - alertmanager_password
     labels:
       homelab.config-hash: ${CONFIG_HASH_ALERTMANAGER:-}
     healthcheck:
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      # Logged in, as amtool.yml says: without the login even /-/ready is refused.
+      test: ["CMD", "amtool", "alert", "query"]
       interval: 60s
       timeout: 5s
       start_period: 60s
       start_interval: 2s
     volumes:
       - ./alertmanager:/etc/alertmanager:ro
+      # Where amtool looks for its settings.
+      - ./alertmanager/amtool.yml:/etc/amtool/config.yml:ro
       # What it has posted and its silences, so a restart does not post firing alerts again.
       - alertmanager-data:/alertmanager
     networks:
@@ -288,6 +299,8 @@ services:
       - healthchecks_ping
       # The gateway's read-only login, for an alert's first log line.
       - agents_password
+      # What Alertmanager sends with each alert.
+      - alertmanager_password
     volumes:
       - ./incidents/relay.py:/relay.py:ro
       - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro
@@ -329,6 +342,7 @@ services:
     secrets:
       - stats_password
       - agents_password
+      - alertmanager_password
     labels:
       homelab.config-hash: ${CONFIG_HASH_GATEWAY:-}
     # It has no open path: a request with no login gets its 403, without reaching a store.
@@ -712,6 +726,11 @@ secrets:
     file: ../../secrets/incidents_discord_bot_token
   oncall_fire_token:
     file: ../../secrets/oncall_fire_token
+  # Made on the Beelink, not copied from Bitwarden (alertmanager/make_login.py).
+  alertmanager_password:
+    file: ../../secrets/alertmanager_password
+  alertmanager_web_config:
+    file: ../../secrets/alertmanager_web_config
 
 volumes:
   alloy-state:

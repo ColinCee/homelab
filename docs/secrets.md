@@ -1,14 +1,15 @@
 # Secrets
 
-Every secret the homelab uses. How they reach containers: [architecture](architecture.md); restoring them:
-[recovery](recovery.md).
+Every secret. Reaching containers: [architecture](architecture.md); restoring: [recovery](recovery.md).
 
-Names are public; values live in Bitwarden's "Homelab secrets".
+Names are public; values live in Bitwarden's "Homelab secrets", but Alertmanager's two.
 [`checks/secrets_listed_test.py`](../checks/secrets_listed_test.py) keeps this table matched to the compose files.
 
 | `secrets/` file | Used by | Gives |
 | --- | --- | --- |
 | `agents_password` | observability | Agents' read-only gateway login |
+| `alertmanager_password` | observability | Alertmanager's login (`make_login.py`) |
+| `alertmanager_web_config` | observability | Its hash |
 | `cf_tunnel_token` | tunnel | Runs the Cloudflare Tunnel |
 | `cloudflare_api_token` | tunnel | Changes the zone's settings, rules, DNS, routes and Access |
 | `github_webhook_secret` | deploy | Signs GitHub's rings of the doorbell |
@@ -16,7 +17,7 @@ Names are public; values live in Bitwarden's "Homelab secrets".
 | `grafana_secret_key` | observability | Grafana's signing key |
 | `healthchecks_ping_url` | observability | Incidents relay's dead-man ping |
 | `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics |
-| `incidents_discord_bot_token` | observability | The Homelab Discord bot |
+| `incidents_discord_bot_token` | observability | Homelab's Discord bot |
 | `oncall_fire_token` | observability | Starts the on-call routine |
 | `public_stats_key` | observability | Signs the public stats page |
 | `r2_access_key_id` | backup | R2 login, with the next two |
@@ -25,6 +26,6 @@ Names are public; values live in Bitwarden's "Homelab secrets".
 | `restic_password` | backup | Decrypts every backup |
 | `stats_password` | observability | Public stats' gateway login |
 
-Elsewhere: `secrets/homeassistant_agent_token` (agents' Home Assistant control; not in Bitwarden, after a rebuild remake it
-with `stacks/home-assistant/create-agent-token.sh`), the CI runner's `/etc/homelab-ci/github-token`, and the claude.ai Homelab environment's network secrets
-for `observe.colincheung.dev` (the gateway login and a Cloudflare Access service token) and `discord.com` (the bot token).
+Elsewhere: `secrets/homeassistant_agent_token` (agents' Home Assistant control; remade by
+`stacks/home-assistant/create-agent-token.sh`), the CI runner's `/etc/homelab-ci/github-token`, and the claude.ai Homelab
+environment's network secrets: `observe.colincheung.dev` (gateway login, Cloudflare Access service token), `discord.com` (bot token).

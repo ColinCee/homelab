@@ -33,7 +33,7 @@
 		method GET POST
 		expression `{http.request.uri.path}.matches("^/prometheus/api/v1/(query|query_range|query_exemplars|series|labels|label/[a-zA-Z_][a-zA-Z0-9_]*/values|metadata|rules|alerts|status/buildinfo)$")`
 	}
-	# Its API takes silences without a login.
+	# Its login also takes silences.
 	@alertmanager {
 		vars {reader} agents
 		method GET
@@ -69,6 +69,8 @@
 		uri strip_prefix /alertmanager
 		reverse_proxy {$ALERTMANAGER:alertmanager:9093} {
 			import through_restarts
+			# Alertmanager's own login in place of the reader's.
+			header_up Authorization "Basic {$ALERTMANAGER_AUTH}"
 		}
 	}
 	handle @logs {

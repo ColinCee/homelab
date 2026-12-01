@@ -1,0 +1,4 @@
+# amtool's settings in the container, so `docker exec observability-alertmanager-1 amtool ...` and the healthcheck
+# log in (compose.yaml, alertmanager).
+alertmanager.url: http://localhost:9093
+http.config.file: /etc/alertmanager/amtool-login.yml

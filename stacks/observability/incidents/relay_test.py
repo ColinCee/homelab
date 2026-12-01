@@ -443,3 +443,9 @@ def test_an_error_alert_still_posts_when_the_log_store_does_not_answer(tmp_path:
     r = relay.Relay(tmp_path / "s.json", "f", "g", discord, FakeFire(), FakePing(), first_line)
     assert r.handle(errors_alert("x")) == 200
     assert "did not answer" in opened(discord)["message"]["content"]
+
+
+def test_only_a_request_with_alertmanagers_login_is_an_alert() -> None:
+    assert relay.from_alertmanager("Bearer s3cret", "s3cret")
+    for header in (None, "", "Bearer", "Bearer wrong", "Basic s3cret", "bearer s3cret"):
+        assert not relay.from_alertmanager(header, "s3cret")

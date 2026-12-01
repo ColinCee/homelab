@@ -37,9 +37,10 @@ snapshots with `restic forget --prune <id>`.
    sudo systemctl daemon-reload && sudo systemctl restart docker
    ```
 
-3. Copy each line of the Bitwarden note "Homelab secrets" into `secrets/<name>` ([list](secrets.md); folder 700, files 444), then
-   `stacks/deploy/deploy.sh --last-deployed ~/.local/state/homelab/last-deployed`: every stack comes up empty; `deploy-main`
-   follows. Deploy `backup` last and restore as above.
+3. Copy each line of the Bitwarden note "Homelab secrets" into `secrets/<name>` ([list](secrets.md); folder 700, files 444),
+   run `stacks/observability/alertmanager/make_login.py`, then
+   `stacks/deploy/deploy.sh --last-deployed ~/.local/state/homelab/last-deployed`: every stack starts empty; `deploy-main`
+   follows. Deploy `backup` last and restore.
 4. CI runner: `sudo ci-runner/install_host.py`, `sudo ci-runner/build-rootfs.sh`, `sudo ci-runner/host-tests/test_tools.py`, `sudo ci-runner/host-tests/audit.py`
    (must pass), store the GitHub token as the supervisor's `TOKEN_FILE` says, then
    `sudo systemctl enable --now homelab-ci-supervisor.service`.

@@ -30,3 +30,7 @@ receivers:
     webhook_configs:
       - url: http://incidents:8080/alert
         send_resolved: true
+        # The relay takes an alert only with it (relay.py, from_alertmanager).
+        http_config:
+          authorization:
+            credentials_file: /run/secrets/alertmanager_password

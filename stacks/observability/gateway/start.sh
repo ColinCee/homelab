@@ -7,7 +7,9 @@ secrets=${SECRETS_DIR:-/run/secrets}
 auth() { printf '%s:%s' "$1" "$2" | base64 | tr -d '\n'; }
 stats=$(cat "$secrets/stats_password")
 agents=$(cat "$secrets/agents_password")
+alertmanager=$(cat "$secrets/alertmanager_password")
 STATS_AUTH=$(auth stats@homelab.internal "${stats:?stats_password is empty}")
 AGENTS_AUTH=$(auth agents@homelab.internal "${agents:?agents_password is empty}")
-export STATS_AUTH AGENTS_AUTH
+ALERTMANAGER_AUTH=$(auth homelab "${alertmanager:?alertmanager_password is empty}")
+export STATS_AUTH AGENTS_AUTH ALERTMANAGER_AUTH
 exec caddy run --config "${CADDYFILE:-/etc/caddy/Caddyfile}" --adapter caddyfile
