@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from conftest import ROOT, stacks
+from conftest import ROOT, linux_only, stacks
 from stacks.observability.alertmanager import make_login
 
 HASH = "$2a$14$" + "a" * 53
@@ -37,6 +37,7 @@ def test_both_files_are_written_and_the_password_is_never_printed(
         make_login, "hash_password", lambda image, password: seen.append((image, password)) or HASH
     )
 
+    linux_only("replacing a read-only file")
     make_login.main(tmp_path)
     make_login.main(tmp_path)
 

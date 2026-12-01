@@ -299,8 +299,6 @@ services:
       - healthchecks_ping
       # The gateway's read-only login, for an alert's first log line.
       - agents_password
-      # What Alertmanager sends with each alert.
-      - alertmanager_password
     volumes:
       - ./incidents/relay.py:/relay.py:ro
       - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro

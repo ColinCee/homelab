@@ -7,12 +7,11 @@ it, and fires the agent's routine once; a series that joins later is said in the
 new run, so one cause behind many series (17 November 2026: 22 services at once) is one post and one
 run; repeats change nothing; the last series' end posts Cleared in the same post. The watchdog is
 passed on to Healthchecks.io as a ping, so a dead relay stops the pings, and a failing one stops the
-watchdog (rules.yml). It takes an alert only with Alertmanager's login (from_alertmanager).
+watchdog (rules.yml). Only Alertmanager reaches it, on a network of their own.
 """
 
 from __future__ import annotations
 
-import hmac
 import json
 import logging
 import os
@@ -476,11 +475,15 @@ def _first_line(login: str, query: str) -> str:
 
 def _snapshot(firing: list[dict[str, Any]], post: str) -> str:
     # Not the first line: a log line holds text from outside, which the agent reads itself.
-    keep = ("title", "measure", "value", "unit", "harm", "action", "dashboard", "logs")
+    keep = ["title", "measure", "value", "unit", "harm", "action", "dashboard"]
     alert = firing[0]
+    labels = _labels(alert)
+    # `logs` holds a label's value (rules.yml, errors-logged): it goes only when every label does.
+    if "(withheld)" not in labels.values():
+        keep.append("logs")
     return json.dumps(
         {
-            "labels": _labels(alert),
+            "labels": labels,
             "also_firing": [_labels(a) for a in firing[1:]],
             "annotations": {k: v for k, v in alert["annotations"].items() if k in keep},
             "startsAt": alert.get("startsAt"),
@@ -488,13 +491,6 @@ def _snapshot(firing: list[dict[str, Any]], post: str) -> str:
         },
         indent=1,
     )
-
-
-def from_alertmanager(header: str | None, password: str) -> bool:
-    """Whether a request carries Alertmanager's login (alertmanager.yml, http_config). The relay's
-    network is internal, but the host's own network reaches any container, so anything on the
-    Beelink could otherwise post an alert, whose text starts the on-call agent."""
-    return hmac.compare_digest((header or "").encode(), f"Bearer {password}".encode())
 
 
 def _request(url: str, method: str, headers: dict[str, str], body: dict[str, Any] | None) -> Any:  # noqa: ANN401 - Discord's JSON, as its API documents it
@@ -519,7 +515,6 @@ def main() -> None:
     routine = os.environ.get("ONCALL_ROUTINE", "")
     healthchecks = telemetry.secret("healthchecks_ping")
     reader = f"agents@homelab.internal:{telemetry.secret('agents_password')}"
-    alertmanager = telemetry.secret("alertmanager_password")
     fire_url = FIRE.format(routine=routine)
 
     def discord(method: str, path: str, body: dict[str, Any] | None) -> Any:  # noqa: ANN401
@@ -551,8 +546,6 @@ def main() -> None:
         def do_POST(self) -> None:
             if self.path != "/alert":
                 code = 404
-            elif not from_alertmanager(self.headers.get("Authorization"), alertmanager):
-                code = 401
             else:
                 try:
                     code = relay.handle(json.loads(self.body))

@@ -15,6 +15,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The shared module, from this checkout (stacks/telemetry).
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "telemetry"))
+import telemetry
+
 USER = "homelab"
 BCRYPT = re.compile(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}")
 
@@ -48,13 +52,12 @@ def hash_password(image: str, password: str) -> str:
 def main(checkout: Path) -> None:
     password = secrets.token_hex(32)
     config = web_config(hash_password(caddy_image(checkout), password))
-    for name, text in (("alertmanager_password", password), ("alertmanager_web_config", config)):
+    files = (("alertmanager_password", password + "\n"), ("alertmanager_web_config", config))
+    for name, text in files:
         path = checkout / "secrets" / name
-        # Read-only, as every secret here is, so opened up to be replaced.
-        if path.exists():
-            path.chmod(0o644)
-        path.write_text(text + "\n" if name == "alertmanager_password" else text, encoding="utf-8")
-        path.chmod(0o444)
+        # Replaced, not rewritten: a running container keeps the file it mounted, so every reader
+        # changes login together at the next deploy, not some now and the rest then.
+        telemetry.replace_file(path, text, 0o444)
     print(f"wrote alertmanager_password and alertmanager_web_config in {checkout / 'secrets'}")
 
 

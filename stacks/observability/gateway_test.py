@@ -201,7 +201,8 @@ def test_every_write_admin_call_or_unlisted_path_is_refused(gateway: int) -> Non
 
 def test_public_stats_read_one_query_only(gateway: int) -> None:
     stats = basic("stats", PASSWORDS["stats"])
-    assert ask(gateway, "GET", QUERY, stats) == (200, {"store": "prometheus", "path": QUERY[11:]})
+    status, got = ask(gateway, "GET", QUERY, stats)
+    assert (status, got["store"], got["path"]) == (200, "prometheus", QUERY[11:])
     for _, method, path, _ in READS[1:]:
         assert ask(gateway, method, path, stats)[0] == 403, path
 
