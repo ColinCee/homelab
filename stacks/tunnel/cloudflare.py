@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -49,10 +50,12 @@ class Record(NamedTuple):
     priority: int | None = None
 
 
-# The blog is hosted by Vercel; mail is Cloudflare Email Routing's, whose forwarding rules name a
-# private inbox and stay in the dashboard.
+# Mail is Cloudflare Email Routing's, whose forwarding rules name a private inbox and stay in the
+# dashboard.
 RECORDS = [
-    Record("blog", "9f3752796e83a2576ff7d93016c49bdb", ZONE, "A", "76.76.21.21", proxied=True),
+    # The blog is a Worker routed on the whole zone (the astro-blog repository); the proxied record
+    # only gives the name an address, Cloudflare's documented one that never answers.
+    Record("blog", "9f3752796e83a2576ff7d93016c49bdb", ZONE, "A", "192.0.2.1", proxied=True),
     Record(
         "mx1",
         "a8c001eef41a126a42b698dbfc51c9ba",
@@ -137,9 +140,7 @@ SETTINGS: dict[str, object] = {
     },
     "security_level": "medium",
     "server_side_exclude": "on",
-    # Encrypted to Vercel too. Not strict: Vercel cannot renew the blog's certificate behind the
-    # proxy, and Full accepts an expired one.
-    "ssl": "full",
+    "ssl": "strict",
     "tls_1_2_only": "off",
     "tls_1_3": "zrt",
     "tls_client_auth": "off",
@@ -374,6 +375,16 @@ def main() -> None:
         time.sleep(REAPPLY_S)
 
 
+def preview() -> None:
+    # Read by a person at a terminal, so plain lines rather than telemetry's JSON.
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    result = stack().preview(refresh=True, diff=True, on_output=log.info)
+    log.info(result.change_summary)
+
+
 if __name__ == "__main__":
-    telemetry.start()
-    main()
+    if sys.argv[1:] == ["preview"]:
+        preview()
+    else:
+        telemetry.start()
+        main()

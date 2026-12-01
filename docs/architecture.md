@@ -39,7 +39,8 @@ sections; hand steps after a failure are in [recovery](recovery.md).
   `api.colincheung.dev` to `backend:8000` and `deploy.colincheung.dev/ring` to `doorbell:8080` on the `tunnel`
   network with no way out; `observe.colincheung.dev` to the gateway, behind Cloudflare Access.
 - **Cloudflare** settings, rules, DNS, routes and Access are [code](../stacks/tunnel/cloudflare.py), applied
-  hourly; dashboard edits revert, except mail forwarding's ([ADR 0003](adr/0003-cloudflare-config.md)).
+  hourly, so dashboard edits revert ([ADR 0003](adr/0003-cloudflare-config.md)); `mise run cloudflare:preview` previews
+  changes.
 - Docker's bridge containers and the CI VMs reach the internet, not the host, LAN or tailnet: two nftables tables in
   [`homelab-ci.nft`](../ci-runner/net/homelab-ci.nft). A service that needs
   the host uses host networking, as Home Assistant, the probes and `internal-names` do.
