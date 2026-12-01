@@ -1,0 +1,3 @@
+basic_auth:
+  username: homelab
+  password_file: /run/secrets/alertmanager_password

@@ -23,7 +23,7 @@ from conftest import STACKS, linux_only, tool
 
 STACK = STACKS / "observability"
 
-PASSWORDS = {"stats": "s", "agents": "a"}
+PASSWORDS = {"stats": "s", "agents": "a", "alertmanager": "m"}
 # Removed when the tests end.
 SECRETS = tempfile.TemporaryDirectory()
 LOGS: list[Path] = []
@@ -46,7 +46,8 @@ def store(name: str) -> http.server.ThreadingHTTPServer:
 
     class Store(telemetry.RequestHandler):
         def answer(self) -> None:
-            body = json.dumps({"store": name, "path": self.path}).encode()
+            sent = {"store": name, "path": self.path, "login": self.headers["Authorization"]}
+            body = json.dumps(sent).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -187,8 +188,10 @@ def test_agents_read_every_store_and_each_request_reaches_its_store(gateway: int
     for name, method, path, sent in READS:
         status, got = ask(gateway, method, path, basic("agents", PASSWORDS["agents"]))
         assert status == 200, (method, path)
-        # The store's prefix is taken off.
-        assert got == {"store": name, "path": sent or "/" + path.split("/", 2)[2]}
+        # The store's prefix is taken off. Alertmanager gets its own login, not the reader's.
+        assert (got["store"], got["path"]) == (name, sent or "/" + path.split("/", 2)[2])
+        theirs = "Basic " + base64.b64encode(b"homelab:m").decode()
+        assert (got["login"] == theirs) == (name == "alertmanager")
 
 
 def test_every_write_admin_call_or_unlisted_path_is_refused(gateway: int) -> None:
@@ -198,7 +201,8 @@ def test_every_write_admin_call_or_unlisted_path_is_refused(gateway: int) -> Non
 
 def test_public_stats_read_one_query_only(gateway: int) -> None:
     stats = basic("stats", PASSWORDS["stats"])
-    assert ask(gateway, "GET", QUERY, stats) == (200, {"store": "prometheus", "path": QUERY[11:]})
+    status, got = ask(gateway, "GET", QUERY, stats)
+    assert (status, got["store"], got["path"]) == (200, "prometheus", QUERY[11:])
     for _, method, path, _ in READS[1:]:
         assert ask(gateway, method, path, stats)[0] == 403, path
 

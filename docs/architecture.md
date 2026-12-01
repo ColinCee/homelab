@@ -109,7 +109,7 @@ says what to do; anything else is a dashboard number. It waits out a blip (`for`
 occurrence is the harm (`AT_ONCE`, `alert_rules_test.py`). A broken one is a bug: fix the cause. A cleared post is
 archived unless the agent's "Needs you" names a step. [Rules](../stacks/observability/prometheus/) post through
 [Alertmanager](../stacks/observability/alertmanager/alertmanager.yml) (no port: `docker exec observability-alertmanager-1
-amtool alert query --alertmanager.url=http://localhost:9093`) and the relay to Discord's #incidents.
+amtool alert query`) and the relay to Discord's #incidents.
 
 **Errors are bugs.** A healthy service logs no error or fatal line; errors in two of the last 24 clock hours post
 `errors-logged`. A failed call warns until it lasts or is refused ([`Failures`](../stacks/telemetry/telemetry.py)).

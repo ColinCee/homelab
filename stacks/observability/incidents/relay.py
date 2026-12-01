@@ -475,11 +475,15 @@ def _first_line(login: str, query: str) -> str:
 
 def _snapshot(firing: list[dict[str, Any]], post: str) -> str:
     # Not the first line: a log line holds text from outside, which the agent reads itself.
-    keep = ("title", "measure", "value", "unit", "harm", "action", "dashboard", "logs")
+    keep = ["title", "measure", "value", "unit", "harm", "action", "dashboard"]
     alert = firing[0]
+    labels = _labels(alert)
+    # `logs` holds a label's value (rules.yml, errors-logged): it goes only when every label does.
+    if "(withheld)" not in labels.values():
+        keep.append("logs")
     return json.dumps(
         {
-            "labels": _labels(alert),
+            "labels": labels,
             "also_firing": [_labels(a) for a in firing[1:]],
             "annotations": {k: v for k, v in alert["annotations"].items() if k in keep},
             "startsAt": alert.get("startsAt"),

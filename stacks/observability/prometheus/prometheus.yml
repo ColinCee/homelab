@@ -19,7 +19,10 @@ rule_files:
 
 alerting:
   alertmanagers:
-    - static_configs:
+    - basic_auth: &alertmanager_login
+        username: homelab
+        password_file: /run/secrets/alertmanager_password
+      static_configs:
         - targets: ["alertmanager:9093"]
 
 scrape_configs:
@@ -28,6 +31,7 @@ scrape_configs:
       - targets: ["localhost:9090"]
   # Whether it is up, and its notifications_failed_total: posts that did not reach Discord.
   - job_name: alertmanager
+    basic_auth: *alertmanager_login
     static_configs:
       - targets: ["alertmanager:9093"]
   # Probes the public API through Cloudflare and the tunnel each minute, as every probe is a request to it. Passes

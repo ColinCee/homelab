@@ -30,3 +30,7 @@ receivers:
     webhook_configs:
       - url: http://incidents:8080/alert
         send_resolved: true
+        # So the relay can tell Alertmanager's alerts from any other sender's.
+        http_config:
+          authorization:
+            credentials_file: /run/secrets/alertmanager_password
