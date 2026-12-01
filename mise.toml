@@ -40,6 +40,10 @@ run = "uv run python -m checks.validate_compose"
 description = "Fail when a doc grows past docs-size.json"
 run = "uv run python -m checks.docs_size"
 
+[tasks."cloudflare:preview"]
+description = "Show what stacks/tunnel/cloudflare.py would change in Cloudflare"
+run = "uv run python stacks/tunnel/cloudflare_preview.py"
+
 [tasks.check]
 description = "Run CI checks"
 depends = ["lint", "typecheck", "test", "docs:size", "validate:compose"]

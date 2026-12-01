@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import cloudflare
+import cloudflare_preview
 import pulumi
 import pytest
 
@@ -114,3 +115,12 @@ def test_the_pulumi_cli_is_the_sdks_version() -> None:
     cli = re.search(r"pulumi-base:([\d.]+)@", (SOURCE.parent / "cloudflare.Dockerfile").read_text())
     sdk = re.search(r'"pulumi==([\d.]+)"', (root / "pyproject.toml").read_text())
     assert cli and sdk and cli[1] == sdk[1]
+
+
+def test_the_preview_runs_cloudflare_py_in_preview_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[str] = []
+    monkeypatch.setattr(cloudflare, "preview", lambda: ran.append("preview"))
+    monkeypatch.setattr(cloudflare, "main", lambda: ran.append("apply"))
+    remote = cloudflare_preview.command()[-1].split()
+    cloudflare.run(remote[remote.index("-") + 1 :])
+    assert ran == ["preview"]
