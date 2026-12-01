@@ -209,7 +209,7 @@ def render(slos: list[Slo]) -> str:
 
 
 def rule_groups() -> list[dict[str, Any]]:
-    """Every group Prometheus loads, from both rule files."""
+    """Every group Prometheus loads."""
     return [g for f in RULE_FILES for g in yaml.safe_load(f.read_text(encoding="utf-8"))["groups"]]
 
 

@@ -1,5 +1,5 @@
-"""Every alert rule (stacks/observability/prometheus/rules.yml) meets the alert standard in
-docs/architecture.md, Alertmanager carries out its lifecycle, and the rules fire, hold and clear
+"""Every alert rule (stacks/observability/prometheus/slos.py, RULE_FILES) meets the alert standard
+in docs/architecture.md, Alertmanager carries out its lifecycle, and the rules fire, hold and clear
 as the standard says: promtool runs them over made-up series."""
 
 import itertools
@@ -98,8 +98,8 @@ def test_beelink_metrics_stopped_holds_back_every_alert_that_reads_alloys_metric
 
 def test_a_metrics_files_age_is_watched_only_by_its_promise() -> None:
     # slos.yml gives each file one stale and no-data alert; a hand rule reading it would post twice.
-    text = (STACK / "prometheus/rules.yml").read_text(encoding="utf-8")
-    assert "node_textfile_mtime_seconds" not in text
+    for written in slos.RULE_FILES[:-1]:
+        assert "node_textfile_mtime_seconds" not in written.read_text(encoding="utf-8"), written
 
 
 def test_a_median_counts_events_not_how_long_each_stayed_the_latest() -> None:
@@ -122,6 +122,9 @@ def test_the_config_and_rules_load() -> None:
     # The config names the rules by their path in the container, so they are checked on their own.
     checked = promtool("check", "config", "--syntax-only", str(STACK / "prometheus/prometheus.yml"))
     assert checked.returncode == 0, checked.stdout + checked.stderr
+    # Prometheus runs only the files its config names: one only the tests load never fires.
+    config = yaml.safe_load((STACK / "prometheus/prometheus.yml").read_text(encoding="utf-8"))
+    assert config["rule_files"] == [f"/etc/prometheus/{f.name}" for f in slos.RULE_FILES]
     checked = promtool("check", "rules", *map(str, slos.RULE_FILES))
     assert checked.returncode == 0, checked.stdout + checked.stderr
 

@@ -40,7 +40,7 @@ REOPEN_WITHIN = timedelta(days=1)
 # was held back by an inhibit rule, which never sends its end, so its post is forgotten.
 FORGET_AFTER = timedelta(days=3)
 # Label values reach the agent's prompt. These rules' labels carry text from outside the Beelink
-# (intrusion.yml: ssh-login-elsewhere, ci-host-install), so theirs never do.
+# (intrusion.yml: ssh-login-elsewhere, ci-host-updated), so theirs never do.
 OUTSIDE = frozenset({"user", "from", "device", "author", "commit"})
 PLAIN = re.compile(r"[\w.:/@-]{0,64}")
 # An alert whose annotation `logs` is a LogsQL query (rules.yml: errors-logged) shows its first

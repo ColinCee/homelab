@@ -14,8 +14,9 @@ import re
 import subprocess
 import sys
 
-# Tests run only in CI. AGENTS.md, skills and workflows steer agents and CI, so they stay out, as
-# do the intrusion alerts (prometheus/intrusion.yml), which would notice a wrong merge.
+# Tests run only in CI. AGENTS.md, skills and workflows steer agents and CI, so they stay out. So
+# do the intrusion alerts (prometheus/intrusion.yml): they are what would notice an agent's wrong
+# merge, so the agent may not change them alone.
 DATA = re.compile(
     r"stacks/observability/prometheus/(rules|slos|slos\.rules)\.yml"
     r"|stacks/observability/grafana/dashboards/[\w.-]+\.json"
@@ -39,5 +40,5 @@ if __name__ == "__main__":
     found = outside(sys.argv[1], sys.argv[2])
     for path in found:
         print(f"::error file={path}::An agent's pull request may merge itself only when it changes "
-              "alert rules, dashboards, docs or tests; Colin merges this one.")  # fmt: skip
+              "non-intrusion alert rules, dashboards, docs or tests; Colin merges it.")  # fmt: skip
     sys.exit(1 if found else 0)

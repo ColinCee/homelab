@@ -62,7 +62,6 @@ services:
       - -search.maxQueryTimeRange=31d
     security_opt:
       - no-new-privileges:true
-    # Root with no capabilities: it writes only its own root-owned volume.
     cap_drop: [ALL]
     # It held a median 363 and at most 650 MiB through a 30-day backfill and heavy queries.
     mem_limit: 1g
