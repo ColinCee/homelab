@@ -136,9 +136,16 @@ def agent_scope() -> int:
     return run_base_rule("agent_scope.py") or 0
 
 
+def signed_images() -> int:
+    """A new pin of an image others can publish needs its main build's signature
+    (signed_images.py): Renovate merges those pins alone."""
+    return run_base_rule("signed_images.py") or 0
+
+
 def pull_request_rules() -> int:
     """The pull request's own rules. Every rule runs before the verdict."""
-    results = [rule() for rule in (pins_only, versions_hash, time_limits, agent_scope)]
+    rules = (pins_only, versions_hash, time_limits, agent_scope, signed_images)
+    results = [rule() for rule in rules]
     return 1 if any(results) else 0
 
 
