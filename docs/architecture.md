@@ -14,6 +14,10 @@ sections; hand steps after a failure are in [recovery](recovery.md).
   full deploy ([`deploy.py`](../stacks/deploy/deploy.py)) or reading a changed secret, until `main` stops moving. No code
   from GitHub runs on the Beelink to deploy.
 - **Who may deploy.** Whoever merges to `main`: a pull request with green checks, admins included.
+- **Images others publish.** Renovate merges a new flight tracker image alone only when it is signed as built by
+  that repository's `deploy.yml` on `main`, on GitHub's runners ([`signed_images.py`](../checks/signed_images.py));
+  only Colin's review merges backend or workflow changes there (its `CODEOWNERS` and a ruleset). GitHub vouches for
+  the running job and Sigstore certifies a key for minutes, so there is no stored key to steal.
 - **A stack** is `stacks/<name>/compose.yaml`, found by the deploy with no registry:
   - images pinned, `restart: unless-stopped`, admin ports bound to the Tailscale address, host networking only when
     needed;
@@ -148,8 +152,7 @@ Traps:
 [restic](../stacks/backup/backup.py) runs nightly at 02:30 UTC into the Cloudflare R2 bucket `beelink-backups`,
 encrypted: Home Assistant's config and a consistent copy of its history, the flight tracker's heatmap volume, and
 `~/pc-backups`, which PC projects fill by listing their data in a `backup.toml`
-([`pc_backup.py`](../stacks/backup/pc_backup.py)). Everything else is in Git or disposable. It keeps 7 daily, 4 weekly and
-6 monthly snapshots, reads back every byte on Sundays, and uploads nothing past 8 GB, since R2 bills past 10 GB.
+([`pc_backup.py`](../stacks/backup/pc_backup.py)). Everything else is in Git or disposable. It reads back every byte on Sundays, and uploads nothing past 8 GB, since R2 bills past 10 GB.
 `RESTIC_PASSWORD` is also in Bitwarden: without it nothing decrypts. A monthly upkeep test-restores a file. Restoring: [recovery](recovery.md).
 
 ## Public stats
