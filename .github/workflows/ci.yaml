@@ -97,7 +97,7 @@ jobs:
         if: "!cancelled() && steps.pins.outputs.only == 'true'"
         run: python3 checks/ci.py validate-changed-compose
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
         if: "!cancelled() && steps.pins.outputs.only != 'true'"
 
       # Keeps the wheels uv builds from source (pyyaml has none for our Python),
