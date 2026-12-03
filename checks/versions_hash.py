@@ -69,6 +69,7 @@ URLS: dict[str, Callable[[str], str]] = {
         f"{GH}/cli/cli/releases/download/v{v.removeprefix('v')}"
         f"/gh_{v.removeprefix('v')}_linux_amd64.tar.gz"
     ),
+    "SOPS": lambda v: f"{GH}/getsops/sops/releases/download/{v}/sops-{v}.linux.amd64",
     "GITLEAKS": lambda v: (
         f"{GH}/gitleaks/gitleaks/releases/download/v{v.removeprefix('v')}"
         f"/gitleaks_{v.removeprefix('v')}_linux_x64.tar.gz"
