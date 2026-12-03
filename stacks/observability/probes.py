@@ -1,8 +1,8 @@
 """Checks Home Assistant, the .internal names and each of the host's DNS servers each minute and
 writes the results where Alloy's textfile collector reads them (/var/lib/homelab-metrics), for
-the alerts in prometheus/; when the blog's homelab numbers were last published, a dashboard
-number, as a failing push turns public-stats unhealthy (compose.yaml), which alerts; and when the
-blog's Worker last counted its Shipped chart, which shipped-chart-stale reads (prometheus/slos.yml).
+the alerts in prometheus/. It also writes two times the blog serves: when its homelab numbers were
+last published, only a dashboard number, as a failing push turns public-stats unhealthy, which
+alerts; and when its Worker last counted the Shipped chart, for shipped-chart-stale.
 
 It runs on the host's network: the Beelink's firewall admits only Tailscale and loopback, so a
 container on a Docker network cannot reach the services on the host's network."""
