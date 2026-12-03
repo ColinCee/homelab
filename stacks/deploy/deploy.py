@@ -22,6 +22,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "telemetry"))
 import telemetry
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render_secrets import RenderError, render
+
 CommandRunner = Callable[..., subprocess.CompletedProcess[bytes]]
 log = logging.getLogger("deploy")
 
@@ -98,7 +101,7 @@ def discover_stack_plans(
             for secret in secret_files(stack_dir):
                 if not secret.is_file():
                     raise DeploymentInputError(
-                        f"{name}: missing {secret}; copy it from Bitwarden (docs/recovery.md)"
+                        f"{name}: missing {secret}; add it to secrets.sops.yaml (docs/secrets.md)"
                     )
 
             plans.append(
@@ -592,7 +595,7 @@ def stacks_with_secrets_since(repo_root: Path, since_ns: int) -> tuple[str, ...]
 
 
 def secret_files(stack_dir: Path) -> tuple[Path, ...]:
-    """The files a stack's compose.yaml mounts as secrets (docs/recovery.md)."""
+    """The files a stack's compose.yaml mounts as secrets (docs/secrets.md)."""
     compose = yaml.safe_load((stack_dir / "compose.yaml").read_text(encoding="utf-8")) or {}
     secrets = compose.get("secrets") or {}
     return tuple(
@@ -783,6 +786,14 @@ def run(
     runner: CommandRunner = subprocess.run,
 ) -> int:
     """Deploy the given, changed or all stacks; exit code 0 ok, 1 failed, 2 bad input."""
+    try:
+        rendered = render(repo_root)
+    except (RenderError, OSError) as exc:
+        log.error("cannot render secrets", extra={"error": str(exc)})
+        return 2
+    if rendered:
+        log.info("secrets rendered", extra={"secrets": list(rendered)})
+
     selected: tuple[str, ...] | None = tuple(stacks) or None
     head = ""
     if last_deployed is not None and selected is None:

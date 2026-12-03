@@ -64,7 +64,7 @@ services:
       # What other machines sent with Taildrop (systemd/backup-pc-receive.*; docs/architecture.md, "Backups").
       - /home/colin/pc-backups:/data/pc-backups:ro
 
-# Files on the Beelink, copied from Bitwarden (docs/recovery.md).
+# Files the deploy writes from secrets.sops.yaml (docs/secrets.md).
 secrets:
   restic_password:
     file: ../../secrets/restic_password

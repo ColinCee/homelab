@@ -1,12 +1,16 @@
-"""Every secret file a stack reads has a row in docs/secrets.md, and every row a file:
-the table is where to find every secret, and how a rebuild knows what to copy out of Bitwarden."""
+"""Every secret file a stack reads has a row in docs/secrets.md and a value in secrets.sops.yaml,
+and every row and value a file: the deploy writes each file from its value
+(stacks/deploy/render_secrets.py)."""
 
 import re
 from pathlib import Path
 
+import pytest
+
 from conftest import STACKS, load_yaml
 
 SECRETS_DOC = Path(__file__).parent.parent / "docs" / "secrets.md"
+ENCRYPTED = Path(__file__).parent.parent / "secrets.sops.yaml"
 ROW = re.compile(r"^\| `([^`]+)` \|", re.MULTILINE)
 
 
@@ -34,3 +38,12 @@ def test_listed_reads_table_rows_only() -> None:
 
 def test_every_secret_file_is_listed_and_every_row_used() -> None:
     assert used() == listed(SECRETS_DOC.read_text(encoding="utf-8"))
+
+
+def test_every_secret_file_has_a_value_and_every_value_a_file() -> None:
+    if not ENCRYPTED.is_file():
+        pytest.skip("no secrets.sops.yaml yet")
+    encrypted = load_yaml(ENCRYPTED)
+    assert isinstance(encrypted, dict)
+    names = {str(name) for name in encrypted} - {"sops"}
+    assert used() == names

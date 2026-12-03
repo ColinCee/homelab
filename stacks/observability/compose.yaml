@@ -705,7 +705,7 @@ networks:
       config:
         - subnet: 10.201.0.8/29
 
-# Files on the Beelink, copied from Bitwarden (docs/recovery.md).
+# Files the deploy writes from secrets.sops.yaml (docs/secrets.md).
 secrets:
   healthchecks_ping:
     file: ../../secrets/healthchecks_ping_url
@@ -719,14 +719,14 @@ secrets:
     file: ../../secrets/stats_password
   public_stats_key:
     file: ../../secrets/public_stats_key
-  # Not copied from Bitwarden: empty until it is made in Home Assistant, and its scrape fails until then.
+  # Made in Home Assistant, then stored with store_secret.py (docs/secrets.md).
   homeassistant_metrics_token:
     file: ../../secrets/homeassistant_metrics_token
   incidents_discord_bot_token:
     file: ../../secrets/incidents_discord_bot_token
   oncall_fire_token:
     file: ../../secrets/oncall_fire_token
-  # Made on the Beelink, not copied from Bitwarden (alertmanager/make_login.py).
+  # Made on the Beelink (alertmanager/make_login.py), then stored with store_secret.py.
   alertmanager_password:
     file: ../../secrets/alertmanager_password
   alertmanager_web_config:

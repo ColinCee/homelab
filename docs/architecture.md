@@ -153,7 +153,7 @@ Traps:
 encrypted: Home Assistant's config and a consistent copy of its history, the flight tracker's heatmap volume, and
 `~/pc-backups`, which PC projects fill by listing their data in a `backup.toml`
 ([`pc_backup.py`](../stacks/backup/pc_backup.py)). Everything else is in Git or disposable. It reads back every byte on Sundays, and uploads nothing past 8 GB, since R2 bills past 10 GB.
-`RESTIC_PASSWORD` is also in Bitwarden: without it nothing decrypts. A monthly upkeep test-restores a file. Restoring: [recovery](recovery.md).
+Without `restic_password` ([secrets](secrets.md)) nothing decrypts. A monthly upkeep test-restores a file. Restoring: [recovery](recovery.md).
 
 ## Public stats
 

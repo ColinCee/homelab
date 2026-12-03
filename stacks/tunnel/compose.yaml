@@ -71,7 +71,7 @@ services:
     networks:
       - default
 
-# Files on the Beelink, copied from Bitwarden (docs/recovery.md).
+# Files the deploy writes from secrets.sops.yaml (docs/secrets.md).
 secrets:
   tunnel_token:
     file: ../../secrets/cf_tunnel_token
