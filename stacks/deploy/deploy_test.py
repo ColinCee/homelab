@@ -369,7 +369,7 @@ def test_a_secret_mounted_but_missing_stops_the_deploy(tmp_path: Path) -> None:
     (stack_dir / "compose.yaml").write_text(
         "services: {}\nsecrets:\n  token:\n    file: ../../secrets/token\n", encoding="utf-8"
     )
-    with pytest.raises(deploy.DeploymentInputError, match="token; copy it from Bitwarden"):
+    with pytest.raises(deploy.DeploymentInputError, match="token; add it to secrets.sops.yaml"):
         deploy.discover_stack_plans(tmp_path)
 
 
