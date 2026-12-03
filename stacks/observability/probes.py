@@ -1,8 +1,8 @@
 """Checks Home Assistant, the .internal names and each of the host's DNS servers each minute and
 writes the results where Alloy's textfile collector reads them (/var/lib/homelab-metrics), for
-the alerts in prometheus/; and when the blog's homelab numbers were last published, a dashboard
-number. Stale numbers need no alert of their own: a failing push turns public-stats unhealthy
-(compose.yaml), which alerts.
+the alerts in prometheus/. It also writes two times the blog serves: when its homelab numbers were
+last published, only a dashboard number, as a failing push turns public-stats unhealthy, which
+alerts; and when its Worker last counted the Shipped chart, for shipped-chart-stale.
 
 It runs on the host's network: the Beelink's firewall admits only Tailscale and loopback, so a
 container on a Docker network cannot reach the services on the host's network."""
@@ -19,6 +19,7 @@ import telemetry
 ADDRESS = "100.100.146.119"
 OUT = Path("/metrics/probes.prom")
 BLOG_STATS = "https://colincheung.dev/homelab.json"
+BLOG_SHIPPED = "https://colincheung.dev/shipped.json"
 # The host's resolver, which Docker's forwards each container's lookup to, and its servers.
 STUB = "127.0.0.53"
 UPSTREAMS = Path("/resolve/resolv.conf")
@@ -100,7 +101,7 @@ def checks() -> dict[str, bool]:
 
 
 def published_at(url: str = BLOG_STATS) -> int | None:
-    """The `at` of the numbers the blog serves (public_stats.py), or None when unreadable."""
+    """The `at` of numbers the blog serves, or None when unreadable or missing."""
     try:
         at = telemetry.http_json(url, timeout=10).get("at")
     except OSError, ValueError, AttributeError:
@@ -108,7 +109,12 @@ def published_at(url: str = BLOG_STATS) -> int | None:
     return at if isinstance(at, int) and not isinstance(at, bool) else None
 
 
-def write(results: dict[str, bool], now: float, published: int | None = None) -> None:
+def write(
+    results: dict[str, bool],
+    now: float,
+    published: int | None = None,
+    shipped: int | None = None,
+) -> None:
     lines = [
         "# HELP homelab_probe_success 1 when the check passed (stacks/observability/probes.py)."
     ]
@@ -119,6 +125,11 @@ def write(results: dict[str, bool], now: float, published: int | None = None) ->
             "# HELP homelab_public_stats_published_timestamp_seconds The blog numbers' time.",
             f"homelab_public_stats_published_timestamp_seconds {published}",
         ]
+    if shipped is not None:
+        lines += [
+            "# HELP homelab_blog_shipped_counted_timestamp_seconds The Shipped chart's last count.",
+            f"homelab_blog_shipped_counted_timestamp_seconds {shipped}",
+        ]
     lines += [""]
     telemetry.replace_file(OUT, "\n".join(lines))
 
@@ -126,7 +137,7 @@ def write(results: dict[str, bool], now: float, published: int | None = None) ->
 def main() -> None:
     while True:
         started = time.time()
-        write(checks(), started, published_at())
+        write(checks(), started, published_at(), published_at(BLOG_SHIPPED))
         time.sleep(max(1.0, 60 - (time.time() - started)))
 
 

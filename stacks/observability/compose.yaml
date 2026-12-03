@@ -534,7 +534,7 @@ services:
     networks:
       - docker-api
 
-  # Checks Home Assistant and the .internal names each minute (probes.py) for their alerts, and the blog's numbers' age.
+  # Checks Home Assistant and the .internal names each minute (probes.py) for their alerts, and the blog's numbers' ages.
   # On the host's network: the firewall admits only Tailscale and loopback, so from a Docker network the host's
   # services are out of reach.
   probes:

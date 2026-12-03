@@ -1,10 +1,12 @@
 """The probes (stacks/observability/probes.py): the .internal names check passes only on an answer
-that gives the Beelink's address, and an unreadable blog leaves out only its own number."""
+that gives the Beelink's address, and an unreadable blog file leaves out only its own time."""
 
 import socket
 import struct
 import threading
+import urllib.error
 from collections.abc import Iterator
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -106,3 +108,19 @@ def test_the_blog_numbers_time_is_written_only_when_readable(
     assert 'homelab_probe_success{target="home-assistant"} 1' in lines  # the checks still land
     expected = f"homelab_public_stats_published_timestamp_seconds {published}"
     assert (expected in lines) is (published is not None)
+
+
+def test_a_missing_shipped_chart_leaves_out_only_its_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def blog(url: str, *, timeout: float) -> object:
+        if url == probes.BLOG_SHIPPED:
+            raise urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
+        return {"at": 1794599055}
+
+    monkeypatch.setattr(probes.telemetry, "http_json", blog)
+    monkeypatch.setattr(probes, "OUT", tmp_path / "probes.prom")
+    probes.write({}, 1794599100.0, probes.published_at(), probes.published_at(probes.BLOG_SHIPPED))
+    text = (tmp_path / "probes.prom").read_text()
+    assert "homelab_public_stats_published_timestamp_seconds 1794599055" in text
+    assert "homelab_blog_shipped_counted_timestamp_seconds" not in text

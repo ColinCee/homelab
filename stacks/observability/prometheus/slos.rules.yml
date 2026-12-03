@@ -68,6 +68,27 @@ groups:
             then `docker compose up -d` in /home/colin/code/homelab/stacks/observability.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
+      - alert: shipped-chart-stale
+        expr: |
+          (
+            round((time() - max(last_over_time(homelab_blog_shipped_counted_timestamp_seconds[30m]))) / 60)
+          ) > 179.0
+          or on() max(absent_over_time(homelab_blog_shipped_counted_timestamp_seconds[30m])) * -1
+        for: 5m
+        keep_firing_for: 10m
+        labels:
+          level: week
+        annotations:
+          title: Blog's Shipped chart stopped updating
+          measure: Last success
+          unit: ' min ago'
+          harm: The blog's PRs-merged-a-month chart shows old numbers.
+          action: 'Open https://colincheung.dev/shipped.json: if `at` is old or it is missing, the blog
+            Worker''s logs in the Cloudflare dashboard (Workers, astro-blog, Logs) say why its hourly
+            count failed, often GitHub refusing its token. If it is current, this check failed: `docker
+            logs --tail 50 observability-probes-1`.'
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'
       - alert: security-checks-stopped
         expr: |
           (

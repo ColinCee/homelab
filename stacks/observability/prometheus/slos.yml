@@ -46,6 +46,19 @@ slos:
       Check `docker ps -a --filter name=observability-probes` and `docker logs --tail 50 observability-probes-1`,
       then `docker compose up -d` in /home/colin/code/homelab/stacks/observability.
 
+  - alert: shipped-chart-stale
+    level: week
+    title: Blog's Shipped chart stopped updating
+    file: probes.prom
+    metric: homelab_blog_shipped_counted_timestamp_seconds
+    every: 1h  # the blog's Worker cron, which sets colincheung.dev/shipped.json `at`
+    late: 179m  # three missed counts; 3h would be shown in hours and fire half an hour late
+    harm: The blog's PRs-merged-a-month chart shows old numbers.
+    action: >-
+      Open https://colincheung.dev/shipped.json: if `at` is old or it is missing, the blog Worker's logs in the
+      Cloudflare dashboard (Workers, astro-blog, Logs) say why its hourly count failed, often GitHub refusing its
+      token. If it is current, this check failed: `docker logs --tail 50 observability-probes-1`.
+
   - alert: security-checks-stopped
     level: now
     title: Security checks stopped

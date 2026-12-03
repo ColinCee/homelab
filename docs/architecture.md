@@ -107,6 +107,7 @@ agents as `agents`. Dashboards: the building-dashboards skill.
 | A rule failing | "An alert rule is failing" |
 | Someone else on the Beelink | The `intrusion` rules, over what [`security_facts.py`](../beelink/security/security_facts.py) writes each minute |
 | A deploy failed | "Main not deployed" |
+| The blog's Shipped chart not updating | `shipped-chart-stale`; the blog Worker's Cloudflare logs say why |
 
 **The alert standard.** An alert exists only if something is harmed now or soon, Colin can act on it, and the post
 says what to do; anything else is a dashboard number. It waits out a blip (`for`, or its query's window) unless one
@@ -132,7 +133,7 @@ no code ([`agent_scope.py`](../checks/agent_scope.py)): a guard against mistakes
 
 - A rule clears after 10 clear minutes; a return inside them is the same alert.
 - Promises in [`slos.yml`](../stacks/observability/prometheus/slos.yml) alert, thresholds from their normal ([`baseline.py`](../stacks/observability/prometheus/baseline.py));
-  [`slos.py`](../stacks/observability/prometheus/slos.py) makes rules and tests; CI fails on unwatched metrics.
+  [`slos.py`](../stacks/observability/prometheus/slos.py) makes rules and tests.
 - "Beelink metrics stopped" holds back every alert that reads Alloy's metrics.
 - Noise budget: at most one post a day over 14 days. Replay a new or looser rule:
   `GATEWAY_LOGIN=agents@homelab.internal:<password> uv run python stacks/observability/prometheus/replay.py 14`.
