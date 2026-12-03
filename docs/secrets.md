@@ -2,8 +2,12 @@
 
 Every secret. Reaching containers: [architecture](architecture.md); restoring: [recovery](recovery.md).
 
-Names are public; values live in Bitwarden's "Homelab secrets" unless a row says where it is made.
-[`checks/secrets_listed_test.py`](../checks/secrets_listed_test.py) matches this table to the compose files.
+Values live only in [`secrets.sops.yaml`](../secrets.sops.yaml), encrypted to the keys in [`.sops.yaml`](../.sops.yaml)
+(desktop, Beelink, offline backup). Deploys write changed ones to `secrets/` ([`render_secrets.py`](../stacks/deploy/render_secrets.py));
+[`secrets_listed_test.py`](../checks/secrets_listed_test.py) matches both to the compose files.
+
+- Change one: `sops edit secrets.sops.yaml`, merge. Made on Beelink: [`store_secret.py`](../stacks/deploy/store_secret.py) first.
+- New key: add it to `.sops.yaml`, `sops updatekeys secrets.sops.yaml`, merge.
 
 | `secrets/` file | Used by | Gives |
 | --- | --- | --- |
@@ -16,7 +20,7 @@ Names are public; values live in Bitwarden's "Homelab secrets" unless a row says
 | `grafana_admin_password` | observability | Grafana's admin |
 | `grafana_secret_key` | observability | Grafana's signing key |
 | `healthchecks_ping_url` | observability | Incidents relay's dead-man ping |
-| `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics (made in Home Assistant, in `agent-control`'s profile) |
+| `homeassistant_metrics_token` | observability | Reads Home Assistant's metrics (made in Home Assistant) |
 | `incidents_discord_bot_token` | observability | Homelab's Discord bot |
 | `oncall_fire_token` | observability | Starts the on-call routine |
 | `public_stats_key` | observability | Signs public stats |

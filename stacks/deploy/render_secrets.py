@@ -11,7 +11,6 @@ import json
 import re
 import subprocess
 import sys
-import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -31,12 +30,7 @@ class RenderError(RuntimeError):
     """Secrets could not be rendered; the message names no value."""
 
 
-def _download(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=120) as response:
-        return bytes(response.read())
-
-
-def sops_binary(repo_root: Path, cache: Path, fetch: Fetch = _download) -> Path:
+def sops_binary(repo_root: Path, cache: Path, fetch: Fetch = telemetry.http) -> Path:
     """The SOPS release pinned in versions.env, downloaded once and checked against its hash."""
     pins = dict(
         line.split("=", 1)
@@ -88,7 +82,7 @@ def render(
     dry_run: bool = False,
     cache: Path | None = None,
     decrypt: Decrypt = _decrypt,
-    fetch: Fetch = _download,
+    fetch: Fetch = telemetry.http,
 ) -> tuple[str, ...]:
     """Name the secret files whose bytes differ and, unless a dry run, replace them."""
     encrypted = repo_root / ENCRYPTED
