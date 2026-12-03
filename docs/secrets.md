@@ -6,8 +6,10 @@ Values live only in [`secrets.sops.yaml`](../secrets.sops.yaml), encrypted to th
 (desktop, Beelink, offline backup). Deploys write changed ones to `secrets/` ([`render_secrets.py`](../stacks/deploy/render_secrets.py));
 [`secrets_listed_test.py`](../checks/secrets_listed_test.py) matches both to the compose files.
 
-- Change one: `sops edit secrets.sops.yaml`, merge. Made on Beelink: [`store_secret.py`](../stacks/deploy/store_secret.py) first.
-- New key: add it to `.sops.yaml`, `sops updatekeys secrets.sops.yaml`, merge.
+- Change one: `sops edit secrets.sops.yaml`, merge. One made on Beelink or in Home Assistant: store it with
+  [`store_secret.py`](../stacks/deploy/store_secret.py) and merge, or the next deploy writes the old value back.
+- New key: add it to `.sops.yaml`, `sops updatekeys secrets.sops.yaml`, merge. Dropping or leaking one:
+  `sops rotate -i secrets.sops.yaml`, then change every value, as old ciphertext stays public.
 
 | `secrets/` file | Used by | Gives |
 | --- | --- | --- |

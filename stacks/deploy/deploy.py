@@ -595,7 +595,7 @@ def stacks_with_secrets_since(repo_root: Path, since_ns: int) -> tuple[str, ...]
 
 
 def secret_files(stack_dir: Path) -> tuple[Path, ...]:
-    """The files a stack's compose.yaml mounts as secrets (docs/recovery.md)."""
+    """The files a stack's compose.yaml mounts as secrets (docs/secrets.md)."""
     compose = yaml.safe_load((stack_dir / "compose.yaml").read_text(encoding="utf-8")) or {}
     secrets = compose.get("secrets") or {}
     return tuple(

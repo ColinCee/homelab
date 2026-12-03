@@ -1,7 +1,7 @@
-"""Copy a secret Beelink made (secrets/<name>) into secrets.sops.yaml, from the desktop.
+"""Copy secrets Beelink made (secrets/<name>) into secrets.sops.yaml, from the desktop.
 
-Usage: uv run stacks/deploy/store_secret.py NAME, then merge: until then, each deploy writes the
-old value back.
+Usage: uv run stacks/deploy/store_secret.py NAME..., then merge: until then, each deploy writes the
+old values back.
 """
 
 from __future__ import annotations
@@ -38,4 +38,5 @@ def store(name: str, runner: Runner = subprocess.run) -> None:
 
 
 if __name__ == "__main__":
-    store(sys.argv[1])
+    for name in sys.argv[1:]:
+        store(name)

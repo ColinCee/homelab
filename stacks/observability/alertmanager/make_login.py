@@ -3,7 +3,8 @@ sees, and `secrets/alertmanager_web_config`, the web config holding its hash (do
 
     python3 stacks/observability/alertmanager/make_login.py [checkout]
 
-Run once on a new host, or again to replace the login: the next deploy restarts what reads it.
+To replace the login, run it from the desktop with `store_secret.py` (docs/secrets.md) and merge,
+or the next deploy writes the old login back.
 Standard library only: it runs on the host's /usr/bin/python3.
 """
 

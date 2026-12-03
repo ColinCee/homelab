@@ -86,7 +86,7 @@ def test_refuses_a_sops_download_that_does_not_match_its_pin(tmp_path: Path) -> 
     assert not (repo / "cache" / "sops-v9.9.9").exists()
 
 
-def test_downloads_sops_once(tmp_path: Path) -> None:
+def test_downloads_sops_once_and_again_if_the_cached_file_changed(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     urls: list[str] = []
 
@@ -96,6 +96,10 @@ def test_downloads_sops_once(tmp_path: Path) -> None:
 
     for _ in range(2):
         render_secrets.sops_binary(repo, repo / "cache", fetch=fetch)
-    assert urls == [
-        "https://github.com/getsops/sops/releases/download/v9.9.9/sops-v9.9.9.linux.amd64"
-    ]
+    (repo / "cache" / "sops-v9.9.9").write_bytes(b"swapped")
+    render_secrets.sops_binary(repo, repo / "cache", fetch=fetch)
+    assert (
+        urls
+        == ["https://github.com/getsops/sops/releases/download/v9.9.9/sops-v9.9.9.linux.amd64"] * 2
+    )
+    assert (repo / "cache" / "sops-v9.9.9").read_bytes() == BINARY

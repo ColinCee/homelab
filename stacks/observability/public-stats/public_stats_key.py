@@ -3,10 +3,9 @@
 Run it on the Beelink, in the checkout:
 `python3 stacks/observability/public-stats/public_stats_key.py`. It writes the private key to
 `secrets/public_stats_key`, which the public-stats container reads, and prints the public key for
-HOMELAB_PUBLIC_KEY in the blog's wrangler.json. Then store it from the desktop
-(`uv run stacks/deploy/store_secret.py public_stats_key`), commit the public key to the blog, and
-merge both. A stolen private
-key could only post these numbers.
+HOMELAB_PUBLIC_KEY in the blog's wrangler.json. Then store it from the desktop with
+`store_secret.py` (docs/secrets.md), commit the public key to the blog, and merge both. A stolen
+private key could only post these numbers.
 """
 
 import sys

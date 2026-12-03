@@ -39,7 +39,8 @@ def sops_binary(repo_root: Path, cache: Path, fetch: Fetch = telemetry.http) -> 
     )
     version, sha256 = pins["SOPS_VERSION"], pins["SOPS_SHA256"]
     binary = cache / f"sops-{version}"
-    if binary.is_file():
+    # Checked on every run too: anything running as colin could swap the cached file.
+    if binary.is_file() and hashlib.sha256(binary.read_bytes()).hexdigest() == sha256:
         return binary
     data = fetch(SOPS_URL.format(v=version))
     if hashlib.sha256(data).hexdigest() != sha256:
@@ -109,7 +110,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         changed = render(Path(__file__).resolve().parents[2], dry_run=args.dry_run)
-    except RenderError as exc:
+    except (RenderError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
     print("\n".join(changed) or "no secret file differs")

@@ -36,7 +36,7 @@ services:
     networks:
       - tunnel
 
-# Files on the Beelink, copied from Bitwarden (docs/recovery.md).
+# Files the deploy writes from secrets.sops.yaml (docs/secrets.md).
 secrets:
   github_webhook_secret:
     file: ../../secrets/github_webhook_secret

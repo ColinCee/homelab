@@ -37,7 +37,8 @@ snapshots with `restic forget --prune <id>`.
    sudo systemctl daemon-reload && sudo systemctl restart docker
    ```
 
-3. Put Beelink's age key in `~/.config/sops/age/keys.txt` (600), or a new one given access ([secrets](secrets.md)). Then
+3. Put Beelink's age key in `~/.config/sops/age/keys.txt` (600); a new one is given access and merged first
+   ([secrets](secrets.md)). Then, online (it fetches SOPS),
    `stacks/deploy/deploy.sh --last-deployed ~/.local/state/homelab/last-deployed`: it writes `secrets/` from
    `secrets.sops.yaml` and every stack starts empty; `deploy-main` follows. Deploy `backup` last and restore.
 4. CI runner: `sudo ci-runner/install_host.py`, `sudo ci-runner/build-rootfs.sh`, `sudo ci-runner/host-tests/test_tools.py`, `sudo ci-runner/host-tests/audit.py`
