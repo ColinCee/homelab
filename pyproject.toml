@@ -15,7 +15,7 @@ cloudflare = [
     "pulumi-cloudflare==6.24.0",
 ]
 dev = [
-    "cryptography==50.0.2",
+    "cryptography==51.0.0",
     "hypothesis>=6.170.15",
     "pytest>=8",
     "ruff>=0.11",
