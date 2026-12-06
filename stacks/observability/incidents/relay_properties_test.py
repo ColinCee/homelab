@@ -8,6 +8,7 @@ against code from before #1528; none of the four bugs was replayed through them.
 import email.message
 import re
 import urllib.error
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -48,7 +49,8 @@ class Forum:
     """Discord's #incidents as the relay sees it: each post's tag, whether it is archived, and its
     messages; a deleted post answers 404, and FAILS of the next calls about a post drop."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], datetime]) -> None:
+        self.clock = clock
         self.posts: dict[str, dict[str, Any]] = {}
         self.deleted: set[str] = set()
         self.fails = 0
@@ -65,7 +67,9 @@ class Forum:
             assert body
             thread = f"thread-{len(self.posts) + 1}"
             self.posts[thread] = {"archived": False, "tags": body.get("applied_tags"), "said": []}
-            self.posts[thread]["said"].append({"id": thread, **body["message"]})
+            self.posts[thread]["said"].append(
+                {"id": thread, "timestamp": self.clock().isoformat(), **body["message"]}
+            )
             return {"id": thread}
         found = re.fullmatch(r"/channels/([\w-]+)(/messages)?(\?limit=(\d+))?", path)
         assert found, path
@@ -77,7 +81,13 @@ class Forum:
             return post["said"][::-1][: int(limit)]
         assert body is not None
         if messages:
-            post["said"].append({"id": f"m{len(post['said'])}", "content": body["content"]})
+            post["said"].append(
+                {
+                    "id": f"m{len(post['said'])}",
+                    "content": body["content"],
+                    "timestamp": self.clock().isoformat(),
+                }
+            )
         else:
             post["archived"] = body["archived"]
             post["tags"] = body.get("applied_tags", post["tags"])
@@ -91,7 +101,7 @@ class Relay(RuleBasedStateMachine):
         self.now = datetime(2026, 11, 17, tzinfo=UTC)
         self.patch = pytest.MonkeyPatch()
         self.patch.setattr(relay, "_now", lambda: self.now)
-        self.forum = Forum()
+        self.forum = Forum(lambda: self.now)
         self.fired: list[str] = []
         self.fire_fails = False
         self.relay = self._start()
@@ -148,6 +158,9 @@ class Relay(RuleBasedStateMachine):
         if firing and self._new_incident():
             self.opened += 1
             self.thread = f"thread-{self.opened}"
+        elif firing and was_cleared and self.thread:
+            # A return: the verdicts before it no longer speak for the post.
+            self.verdicts[self.thread] = []
         for _ in range(5):
             if self.relay.handle({"alerts": alerts}) == 200:
                 break
@@ -186,19 +199,11 @@ class Relay(RuleBasedStateMachine):
         post = self.post()
         assert post
         if post["thread"] not in self.forum.deleted:
+            self.now += timedelta(seconds=1)
             said = self.forum.posts[post["thread"]]["said"]
-            said.append({"id": f"m{len(said)}", "content": text})
+            sent = self.now.isoformat()
+            said.append({"id": f"m{len(said)}", "content": text, "timestamp": sent})
             self.verdicts.setdefault(post["thread"], []).append(VERDICTS[text])
-
-    @rule()
-    def watchdog(self) -> None:
-        """Alertmanager's minute ping, at which a verdict given after its clear is acted on."""
-        self.forum.fails, self.forum.dropped = 0, []
-        watchdog = {**_alert("wd", "firing"), "labels": {"alertname": "watchdog"}}
-        assert self.relay.handle({"alerts": [watchdog]}) == 200
-        post = self.post()
-        if post and post["cleared"] and post["thread"] not in self.forum.deleted:
-            self._settled(post["thread"])
 
     @rule()
     def restart(self) -> None:

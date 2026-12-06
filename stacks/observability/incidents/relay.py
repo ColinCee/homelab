@@ -6,13 +6,13 @@ series opens a post tagged Firing, mentioning Colin if it is `now`, listing ever
 it, and fires the agent's routine once; a series that joins later is said in the same post, with no
 new run, so one cause behind many series (17 November 2026: 22 services at once) is one post and one
 run; repeats change nothing; the last series' end tags it Cleared. A number back in bounds is not
-a fixed cause, so only a verdict (homelab-oncall, "Verdict") tags it Done or Noise and archives it,
-or tags it Needs you. The watchdog is passed on to Healthchecks.io as a ping, so a dead relay stops
-the pings, and a failing one stops the watchdog (rules.yml). It takes an alert only with
-Alertmanager's login (from_alertmanager).
+a fixed cause, so only a verdict (homelab-oncall, "Verdict"), read when the alert clears or posted
+with `verdict` below, tags it Done or Noise and archives it, or tags it Needs you. The watchdog is
+passed on to Healthchecks.io as a ping, so a dead relay stops the pings, and a failing one stops
+the watchdog (rules.yml). It takes an alert only with Alertmanager's login (from_alertmanager).
 
-A session on the Beelink reads and settles posts with the relay's bot, whose token stays here,
-through `docker exec -i observability-incidents-1 python3 -I /relay.py`:
+A session reads and settles posts with the relay's bot, whose token stays here, through
+`ssh beelink docker exec -i observability-incidents-1 python3 -I /relay.py`:
 
     open              the posts not archived
     read THREAD       a post's messages
@@ -121,7 +121,6 @@ class Relay:
         for alert in alerts:
             if alert["labels"].get("alertname") == "watchdog":
                 self._watchdog(alert)
-                self._settle_cleared()
                 continue
             rules.setdefault(str(alert["labels"].get("alertname", "")), []).append(alert)
         for rule, series in rules.items():
@@ -165,33 +164,24 @@ class Relay:
             post["cleared"] = _now().isoformat()
             log.info("cleared a post", extra={"post": post["thread"]})
             if marked:
-                post["settled"] = bool(self.settle(post["thread"]))
+                self.settle(post["thread"], since=post.get("since", ""))
         self._save()
         return True
 
-    def _settle_cleared(self) -> None:
-        """A verdict posted after its alert cleared, by the on-call agent, is acted on within a
-        minute, at the watchdog's next ping."""
-        waiting = [p for p in self.state["posts"].values() if p["cleared"] and not p.get("settled")]
-        for post in waiting:
-            post["settled"] = bool(self.settle(post["thread"]))
-        if waiting:
-            self._save()
-
-    def settle(self, thread: str) -> str | None:
-        """Tags a post from its newest verdict, and archives it unless Colin has a step left:
-        archived, it stays searchable. The tag set, None while it has no verdict or cannot be
-        read, so the post stays in the list, which errs toward Colin seeing it."""
+    def settle(self, thread: str, since: str = "") -> str | None:
+        """Tags a post from its newest verdict given SINCE its alert last fired, so one from
+        before a return never closes it, and archives it unless Colin has a step left: archived,
+        it stays searchable. The tag set, None while it has no verdict or cannot be read, so the
+        post stays in the list, which errs toward Colin seeing it."""
         try:
             messages = self.discord(
                 "GET", f"/channels/{thread}/messages?limit={VERDICT_WITHIN}", None
             )
-            found = _newest_verdict(messages, thread)
+            found = _newest_verdict(messages, thread, since)
             if found is None:
                 return None
             kind, step = found
             tag = "Needs you" if step else SETTLED[kind]
-            # An archived post takes no tag change.
             self.discord("PATCH", f"/channels/{thread}", {"archived": False, **self._tags_for(tag)})
             if not step:
                 self.discord("PATCH", f"/channels/{thread}", {"archived": True})
@@ -211,7 +201,8 @@ class Relay:
             if marked is False:
                 return False
             if marked:
-                post.update(seen=_now().isoformat(), cleared=None, settled=False, series=series)
+                now = _now().isoformat()
+                post.update(seen=now, since=now, cleared=None, series=series)
                 self._save()
                 return True
         try:
@@ -380,15 +371,23 @@ def verdict(text: str) -> tuple[str, str] | None:
     return str(head[1]).lower(), "" if step.lower() in ("nothing", "none", "") else step
 
 
-def _newest_verdict(messages: object, thread: str) -> tuple[str, str] | None:
-    """The newest verdict in MESSAGES, newest first as Discord lists them. The post's own first
-    message, which shares its id, is never one."""
+def _newest_verdict(messages: object, thread: str, since: str = "") -> tuple[str, str] | None:
+    """The newest verdict in MESSAGES, newest first as Discord lists them, given after SINCE. The
+    post's own first message, which shares its id, is never one."""
     for message in messages if isinstance(messages, list) else []:
-        if isinstance(message, dict) and message.get("id") != thread:
-            found = verdict(str(message.get("content", "")))
-            if found:
-                return found
+        if not isinstance(message, dict) or message.get("id") == thread:
+            continue
+        if since and _at(message.get("timestamp")) <= datetime.fromisoformat(since):
+            return None
+        found = verdict(str(message.get("content", "")))
+        if found:
+            return found
     return None
+
+
+def _at(timestamp: object) -> datetime:
+    """When Discord says a message was sent."""
+    return datetime.fromisoformat(str(timestamp))
 
 
 def _now() -> datetime:
@@ -468,7 +467,6 @@ def _explore(query: str) -> str:
 
 
 def _snapshot(firing: list[dict[str, Any]], post: str) -> str:
-    # Not the first line: a log line holds text from outside, which the agent reads itself.
     keep = ["title", "measure", "value", "unit", "harm", "action", "dashboard"]
     alert = firing[0]
     labels = _labels(alert)
@@ -503,8 +501,7 @@ def _request(url: str, method: str, headers: dict[str, str], body: dict[str, Any
 
 
 def _command(relay: Relay, argv: list[str]) -> int:
-    """`open`, `read THREAD` or `verdict THREAD` with the verdict on stdin (the module's usage),
-    its answer on stdout for the session that ran it."""
+    """A session's command, answered on stdout for it to read."""
     out = sys.stdout.write
     match argv:
         case ["open"]:
@@ -602,5 +599,7 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    telemetry.start()
+    # A session's command answers on stdout, which the service's JSON log lines would mix into.
+    if len(sys.argv) == 1:
+        telemetry.start()
     raise SystemExit(main(sys.argv[1:]))

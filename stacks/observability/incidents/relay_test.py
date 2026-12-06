@@ -164,8 +164,9 @@ RESOLVED = "✅ Resolved: a disk filled with logs\nFix: rotation, #12 (merged)\n
 
 def said_by(*contents: str) -> list[dict[str, str]]:
     """A post's messages, newest first as Discord lists them, the post's own first message last."""
-    return [{"id": f"m{i}", "content": c} for i, c in enumerate(contents)] + [
-        {"id": "thread-1", "content": RESOLVED.format("nothing")}
+    sent = datetime.now(UTC).isoformat()
+    return [{"id": f"m{i}", "content": c, "timestamp": sent} for i, c in enumerate(contents)] + [
+        {"id": "thread-1", "content": RESOLVED.format("nothing"), "timestamp": sent}
     ]
 
 
@@ -203,17 +204,24 @@ def test_a_cleared_post_is_tagged_by_its_verdict_and_archived_only_when_colin_ha
     assert (ARCHIVE in discord.calls) is (tag in ("t-done", "t-noise"))
 
 
-def test_a_verdict_after_the_clear_is_acted_on_at_the_next_watchdog_ping(parts: Parts) -> None:
+def test_a_verdict_from_before_a_return_never_closes_the_post_again(parts: Parts) -> None:
     r, discord, _ = parts
     r.handle(alert())
-    r.handle(alert("resolved"))
-    assert tagged(discord)[-1] == "t-cleared"
     discord.messages = said_by(RESOLVED.format("nothing"))
-    assert r.handle(alert(alertname="watchdog", level="watchdog")) == 200
-    assert tagged(discord)[-1] == "t-done" and ARCHIVE in discord.calls
+    r.handle(alert("resolved"))
+    assert tagged(discord)[-1] == "t-done"
+    r.handle(alert())
     calls = len(discord.calls)
-    r.handle(alert(alertname="watchdog", level="watchdog"))
-    assert len(discord.calls) == calls, "a settled post is read again"
+    r.handle(alert("resolved"))
+    assert tagged(discord)[-1] == "t-cleared" and ARCHIVE not in discord.calls[calls:]
+    discord.messages = said_by(RESOLVED.format("nothing"))
+    r.handle(alert())
+    r.handle(alert("resolved"))
+    assert tagged(discord)[-1] == "t-cleared", "a verdict from before the return counted"
+    r.handle(alert())
+    discord.messages = said_by(RESOLVED.format("nothing"))
+    r.handle(alert("resolved"))
+    assert tagged(discord)[-1] == "t-done", "a verdict since the return was missed"
 
 
 def test_an_unreadable_post_stays_open_and_still_clears(parts: Parts) -> None:

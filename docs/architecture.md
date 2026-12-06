@@ -111,8 +111,9 @@ agents as `agents`. Dashboards: the building-dashboards skill.
 
 **The alert standard.** An alert exists only if something is harmed now or soon, Colin can act on it, and the rule
 says what to do; anything else is a dashboard number. It waits out a blip (`for`, or its query's window) unless one
-occurrence is the harm (`AT_ONCE`, `alert_rules_test.py`). A broken one is a bug: fix the cause. A number back in bounds only
-tags its post Cleared; a verdict closes it (`relay.py`, `verdict`). [Rules](../stacks/observability/prometheus/) post through
+occurrence is the harm (`AT_ONCE`, `alert_rules_test.py`). A broken one is a bug: fix the cause. A number back in
+bounds only tags its post Cleared; a verdict closes it (`relay.py`).
+[Rules](../stacks/observability/prometheus/) post through
 [Alertmanager](../stacks/observability/alertmanager/alertmanager.yml) (no port: `docker exec observability-alertmanager-1
 amtool alert query`) and the relay to Discord's #incidents.
 
