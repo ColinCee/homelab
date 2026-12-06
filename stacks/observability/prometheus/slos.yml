@@ -142,18 +142,6 @@ slos:
       Run the check now with `docker exec -e DEEP_CHECK=1 backup python3 -I /backup.py once` and read why it fails
       in its output; a deploy since Sunday has wiped that run's log.
 
-  - alert: pc-backup-stale
-    level: week
-    title: PC backup stopped arriving
-    file: pc-backup.prom
-    metric: homelab_pc_backup_newest_timestamp_seconds
-    # The PC sends one a day while it is on, and is off some days.
-    every: 2d
-    harm: The Windows PC's files are no longer copied off it, so a dead PC disk loses them.
-    action: >-
-      Check the PC's "Homelab PC backup" task and `~/.pc-backup.json` there, then `systemctl --user status
-      backup-pc-receive` on the Beelink; see docs/architecture.md, "Backups".
-
 # Outages, left out of each promise's normal (baseline.py).
 incidents:
   - from: 2026-11-12T15:35:00Z
