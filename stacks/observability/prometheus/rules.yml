@@ -571,8 +571,8 @@ groups:
       # process running now; a count with no such sample an hour before, or below it, counts whole, since it starts at
       # 0 with each process and appears at its first line. Alloy pushes its own metrics, so a restart marks nothing
       # stale, and a new count back at the old value would look unchanged. Not a promise in slos.yml: it reads no
-      # metrics file and has no normal to set a threshold from, since the target is zero. The relay posts the
-      # service's first line of the day from the log store and a link to its lines (`logs`, ../incidents/relay.py).
+      # metrics file and has no normal to set a threshold from, since the target is zero. The relay's post links
+      # the service's lines (`logs`, ../incidents/relay.py).
       - alert: errors-logged
         expr: |
           max by (service_name) (
