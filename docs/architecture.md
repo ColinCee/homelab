@@ -152,8 +152,8 @@ Traps:
 
 [restic](../stacks/backup/backup.py) runs nightly at 02:30 UTC into the Cloudflare R2 bucket `beelink-backups`,
 encrypted: Home Assistant's config and a consistent copy of its history, the flight tracker's heatmap volume, and
-`~/pc-backups`, which PC projects fill by listing their data in a `backup.toml`
-([`pc_backup.py`](../stacks/backup/pc_backup.py)). Everything else is in Git or disposable. It reads back every byte on Sundays, and uploads nothing past 8 GB, since R2 bills past 10 GB.
+`~/pc-backups`, which the PC's nightly task fills from projects' `backup.toml`
+([`pc_backup.py`](../stacks/backup/pc_backup.py); `--install` sets the task). Everything else is in Git or disposable. It reads back every byte on Sundays, and uploads at most 8 GB (R2 bills past 10).
 Without `restic_password` ([secrets](secrets.md)) nothing decrypts. A monthly upkeep test-restores a file. Restoring: [recovery](recovery.md).
 
 ## Public stats

@@ -13,14 +13,17 @@ SQLite database is copied with SQLite's own backup first, so one in use is copie
 -wal and -shm files are left out.
 
 usage: python stacks/backup/pc_backup.py [--root DIR] [--to DEVICE] [--dry-run]
+       python stacks/backup/pc_backup.py --install
 
-Standard library only, so any Python 3.11+ on the PC runs it. The last run is written to
-~/.pc-backup.json.
+`--install` registers the nightly Windows task that runs this from origin/main. Standard library
+only, so any Python 3.11+ on the PC runs it. The last run is written to ~/.pc-backup.json.
 """
 
 import argparse
 import fnmatch
 import json
+import os
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -32,6 +35,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 DEFAULT_ROOT = Path(r"D:\Claude Projects")
 DEFAULT_TO = "beelink"
@@ -39,6 +43,9 @@ MANIFEST = "backup.toml"
 SQLITE_SUFFIXES = {".db", ".sqlite", ".sqlite3"}
 SQLITE_SIDE_FILES = ("-wal", "-shm", "-journal")
 STATUS = Path.home() / ".pc-backup.json"
+TASK = "Homelab PC backup"
+TASK_START = "2026-10-14T01:30:00"
+PWSH = r"C:\Program Files\PowerShell\7\pwsh.exe"
 
 
 @dataclass
@@ -114,12 +121,64 @@ def pack(project: Project, into: Path) -> tuple[Path, int]:
 
 
 def send(tar_path: Path, to: str) -> None:
-    subprocess.run(
+    done = subprocess.run(
         ["tailscale", "file", "cp", str(tar_path), f"{to}:"],
-        check=True,
         capture_output=True,
+        text=True,
         timeout=1800,
     )
+    if done.returncode:
+        raise OSError(f"tailscale file cp: {(done.stderr or done.stdout).strip()}")
+
+
+def task_xml(user: str, repo: Path, uv: Path) -> str:
+    """The nightly task. A night the PC sleeps through runs on the next wake instead of never."""
+    script = (
+        f"git -C '{repo}' show origin/main:stacks/backup/pc_backup.py"
+        f" | & '{uv}' run --no-project python -; exit $LASTEXITCODE"
+    )
+    arguments = escape(f'-NoProfile -NonInteractive -WindowStyle Hidden -Command "{script}"')
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Principals>
+    <Principal id="Author">
+      <UserId>{escape(user)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+    </Principal>
+  </Principals>
+  <Settings>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>
+  </Settings>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>{TASK_START}</StartBoundary>
+      <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>
+    </CalendarTrigger>
+  </Triggers>
+  <Actions Context="Author">
+    <Exec>
+      <Command>"{PWSH}"</Command>
+      <Arguments>{arguments}</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"""
+
+
+def install() -> int:
+    uv = shutil.which("uv")
+    if uv is None:
+        raise SystemExit("uv is not on PATH")
+    user = f"{os.environ['USERDOMAIN']}\\{os.environ['USERNAME']}"
+    with tempfile.TemporaryDirectory(prefix="pc-backup-") as scratch:
+        xml = Path(scratch) / "task.xml"
+        xml.write_text(task_xml(user, DEFAULT_ROOT / "homelab", Path(uv)), encoding="utf-16")
+        subprocess.run(["schtasks", "/Create", "/TN", TASK, "/XML", str(xml), "/F"], check=True)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -131,7 +190,10 @@ def main(argv: list[str] | None = None) -> int:
         "--to", default=DEFAULT_TO, help="the Tailscale device that receives the files"
     )
     parser.add_argument("--dry-run", action="store_true", help="pack, but send nothing")
+    parser.add_argument("--install", action="store_true", help="register the nightly task")
     args = parser.parse_args(argv)
+    if args.install:
+        return install()
     report: dict[str, Any] = {"started": time.time(), "to": args.to, "projects": {}}
     failed = False
     with tempfile.TemporaryDirectory(prefix="pc-backup-") as scratch:

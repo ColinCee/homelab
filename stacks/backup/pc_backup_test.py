@@ -1,6 +1,8 @@
 import sqlite3
+import subprocess
 import tarfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
@@ -74,3 +76,28 @@ def test_a_run_reports_each_project_and_fails_when_one_fails(
     assert [to for _, to in sent] == ["server"]
     _project(root, "b", f'paths = ["{(tmp_path / "missing").as_posix()}"]\n')
     assert pc_backup.main(["--root", str(root)]) == 1  # one project failing fails the run
+
+
+def test_the_nightly_task_runs_on_the_next_wake_after_a_night_the_pc_slept_through() -> None:
+    xml = pc_backup.task_xml(
+        r"PC\colin", Path(r"D:\Claude Projects\homelab"), Path(r"C:\Users\colin\.local\bin\uv.exe")
+    )
+    ns = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
+    task = ElementTree.fromstring(xml.split("\n", 1)[1])
+    assert task.findtext("t:Settings/t:StartWhenAvailable", namespaces=ns) == "true"
+    arguments = task.findtext("t:Actions/t:Exec/t:Arguments", namespaces=ns)
+    assert arguments is not None
+    assert (
+        r"git -C 'D:\Claude Projects\homelab' show origin/main:stacks/backup/pc_backup.py"
+        r" | & 'C:\Users\colin\.local\bin\uv.exe' run --no-project python -" in arguments
+    )
+
+
+def test_a_failed_send_reports_what_tailscale_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda args, **_: subprocess.CompletedProcess(args, 1, "", "502 Bad Gateway: \n"),
+    )
+    with pytest.raises(OSError, match="502 Bad Gateway"):
+        pc_backup.send(Path("x.tar"), "beelink")
