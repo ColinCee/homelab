@@ -1,6 +1,6 @@
 ---
 name: homelab-oncall
-description: "Use when working a homelab alert as its on-call agent (the relay's routine), or when any session explains, fixes or rules out an alert's cause."
+description: "Use when working a homelab alert as its on-call agent (the relay's routine), or when any session explains, fixes or rules out a homelab alert's cause."
 ---
 
 # Homelab on-call
@@ -45,7 +45,7 @@ Never put log lines, label values, addresses or secrets in a pull request: the r
 
 ## 3. Verdict
 
-Whoever proves the cause, in any session, ends the post with exactly these lines, each of 120
+Whoever proves the cause, in any session, ends the post with these lines, each of 120
 characters at most; the relay ignores any other shape:
 
 ```
