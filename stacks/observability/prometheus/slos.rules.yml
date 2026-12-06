@@ -243,22 +243,3 @@ groups:
             and read why it fails in its output; a deploy since Sunday has wiped that run's log.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
-      - alert: pc-backup-stale
-        expr: |
-          (
-            round((time() - max(last_over_time(homelab_pc_backup_newest_timestamp_seconds[30m]))) / 3600)
-          ) > 53.0
-          or on() max(absent_over_time(homelab_pc_backup_newest_timestamp_seconds[30m])) * -1
-        for: 5m
-        keep_firing_for: 10m
-        labels:
-          level: week
-        annotations:
-          title: PC backup stopped arriving
-          measure: Last success
-          unit: ' h ago'
-          harm: The Windows PC's files are no longer copied off it, so a dead PC disk loses them.
-          action: Check the PC's "Homelab PC backup" task and `~/.pc-backup.json` there, then `systemctl
-            --user status backup-pc-receive` on the Beelink; see docs/architecture.md, "Backups".
-          dashboard: http://grafana.internal/d/home
-          value: '{{ $value }}'

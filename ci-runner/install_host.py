@@ -392,7 +392,7 @@ def install_locked(
         systemctl(host, "restart", "systemd-resolved")
     # Alloy's textfile metrics. Root owns it, as the backup container's root has no right to
     # write into another user's folder (cap_drop ALL); sticky and open to all, as Colin's user
-    # timers (PC backups) write here too.
+    # timers write here too.
     install_dirs(host, "1777", "/var/lib/homelab-metrics")
     drop_lastlog(host)
     install_dirs(host, "0755", DEST)

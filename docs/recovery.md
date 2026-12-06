@@ -25,8 +25,7 @@ snapshots with `restic forget --prune <id>`.
 
 ## Rebuilding the Beelink
 
-1. Ubuntu, Tailscale (`sudo tailscale set --operator=colin`, so Taildrop backups arrive), Docker, and
-   `loginctl enable-linger colin`.
+1. Ubuntu, Tailscale, Docker, and `loginctl enable-linger colin`.
 2. From a clone of `main` at `/home/colin/code/homelab`, once:
 
    ```bash
