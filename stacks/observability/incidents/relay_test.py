@@ -1,8 +1,9 @@
 """The incidents relay (stacks/observability/incidents/relay.py) opens one post per alert rule,
 mentions Colin only for a firing `now` alert, starts the on-call agent once, clears the same post,
-survives a restart and passes the watchdog on to Healthchecks.io."""
+tags it from a verdict, survives a restart and passes the watchdog on to Healthchecks.io."""
 
 import email.message
+import io
 import json
 import re
 import urllib.error
@@ -16,7 +17,10 @@ import pytest
 from stacks.observability.incidents import relay
 
 TAGS = {
-    "available_tags": [{"name": "Firing", "id": "t-firing"}, {"name": "Cleared", "id": "t-cleared"}]
+    "available_tags": [
+        {"name": n, "id": f"t-{n.lower().replace(' ', '-')}"}
+        for n in ("Firing", "Cleared", "Done", "Noise", "Needs you")
+    ]
 }
 
 
@@ -106,11 +110,6 @@ def alert(status: str = "firing", fingerprint: str = "fp1", **labels: str) -> di
 Parts = tuple[relay.Relay, "FakeDiscord", "FakeFire"]
 
 
-def FIRST_LINE(query: str) -> str:
-    """The log store, for the alerts that read none."""
-    return ""
-
-
 @pytest.fixture
 def ping() -> FakePing:
     return FakePing()
@@ -119,7 +118,7 @@ def ping() -> FakePing:
 @pytest.fixture
 def parts(tmp_path: Path, ping: FakePing) -> tuple[relay.Relay, FakeDiscord, FakeFire]:
     discord, fire = FakeDiscord(), FakeFire()
-    r = relay.Relay(tmp_path / "state.json", "forum", "guild", discord, fire, ping, FIRST_LINE)
+    r = relay.Relay(tmp_path / "state.json", "forum", "guild", discord, fire, ping)
     return r, discord, fire
 
 
@@ -134,14 +133,15 @@ def test_a_new_alert_opens_one_post_and_starts_the_agent_once(parts: Parts) -> N
     assert discord.threads == 1 and len(fire.texts) == 1
     post = opened(discord)
     assert post["name"] == "Disk filling" and post["applied_tags"] == ["t-firing"]
-    assert discord.said("thread-1") == ["On-call agent: https://claude.ai/code/session_1"]
+    assert discord.said("thread-1") == ["[On-call agent](https://claude.ai/code/session_1)"]
 
 
 def test_its_end_clears_the_same_post_and_a_quick_return_reopens_it(parts: Parts) -> None:
     r, discord, fire = parts
     r.handle(alert())
     assert r.handle(alert("resolved")) == 200
-    assert discord.said("thread-1")[-1].startswith("Cleared")
+    # A number back in bounds says nothing of the cause: only the tag changes.
+    assert len(discord.said("thread-1")) == 1
     patch = ("PATCH", "/channels/thread-1", {"archived": False, "applied_tags": ["t-cleared"]})
     assert patch in discord.calls
     r.handle(alert())
@@ -159,43 +159,61 @@ def test_a_return_a_day_after_clearing_is_a_new_incident(parts: Parts) -> None:
 
 
 ARCHIVE = ("PATCH", "/channels/thread-1", {"archived": True})
-REPORT = "Fixed: nothing to fix, a blip.\nNeeds you: {}"
+RESOLVED = "✅ Resolved: a disk filled with logs\nFix: rotation, #12 (merged)\nYou: {}"
 
 
 def said_by(*contents: str) -> list[dict[str, str]]:
     """A post's messages, newest first as Discord lists them, the post's own first message last."""
     return [{"id": f"m{i}", "content": c} for i, c in enumerate(contents)] + [
-        {"id": "thread-1", "content": "Needs you: nothing (a log line)"}
+        {"id": "thread-1", "content": RESOLVED.format("nothing")}
+    ]
+
+
+def tagged(discord: FakeDiscord) -> list[str]:
+    return [
+        b["applied_tags"][0]
+        for m, _, b in discord.calls
+        if m == "PATCH" and b and "applied_tags" in b
     ]
 
 
 @pytest.mark.parametrize(
-    ("messages", "agent", "archived"),
+    ("messages", "tag"),
     [
-        (said_by(REPORT.format("nothing")), True, True),
-        (said_by("- **Needs you:** Nothing."), True, True),
-        (said_by(REPORT.format("approve the pull request")), True, False),
-        (said_by("**Needs you**: restart it"), True, False),
-        (said_by("> Needs you - restart it"), True, False),
-        (said_by(REPORT.format("nothing"), REPORT.format("restart it")), True, True),
-        # Its agent is still at work and archives the post itself if nothing waits.
-        (said_by(), True, False),
-        (said_by(), False, True),
+        (said_by(RESOLVED.format("nothing")), "t-done"),
+        (said_by("🔇 Noise: one 503 in a reboot\nFix: nothing\nYou: none."), "t-noise"),
+        (said_by(RESOLVED.format("approve #13")), "t-needs-you"),
+        (said_by(RESOLVED.format("nothing"), RESOLVED.format("restart it")), "t-done"),
+        # Not a verdict: four lines, a line too long, no Fix line, or the agent's old report.
+        (said_by(RESOLVED.format("nothing") + "\nmore"), "t-cleared"),
+        (said_by(RESOLVED.format("x" * 120)), "t-cleared"),
+        (said_by("✅ Resolved: a blip\nYou: nothing\nFix: nothing"), "t-cleared"),
+        (said_by("Fixed: a blip.\nNeeds you: nothing"), "t-cleared"),
+        (said_by(), "t-cleared"),
     ],
 )
-def test_a_cleared_post_is_archived_unless_its_agent_left_colin_a_step_or_has_not_reported(
-    parts: Parts, messages: list[dict[str, str]], agent: bool, archived: bool
+def test_a_cleared_post_is_tagged_by_its_verdict_and_archived_only_when_colin_has_no_step(
+    parts: Parts, messages: list[dict[str, str]], tag: str
 ) -> None:
-    r, discord, fire = parts
-    fire.fail = not agent
+    r, discord, _ = parts
     r.handle(alert())
     discord.messages = messages
     assert r.handle(alert("resolved")) == 200
-    assert (ARCHIVE in discord.calls) is archived
-    if archived:  # after the Cleared tag, whose PATCH unarchives
-        assert discord.calls.index(ARCHIVE) > discord.calls.index(
-            ("PATCH", "/channels/thread-1", {"archived": False, "applied_tags": ["t-cleared"]})
-        )
+    assert tagged(discord)[-1] == tag
+    assert (ARCHIVE in discord.calls) is (tag in ("t-done", "t-noise"))
+
+
+def test_a_verdict_after_the_clear_is_acted_on_at_the_next_watchdog_ping(parts: Parts) -> None:
+    r, discord, _ = parts
+    r.handle(alert())
+    r.handle(alert("resolved"))
+    assert tagged(discord)[-1] == "t-cleared"
+    discord.messages = said_by(RESOLVED.format("nothing"))
+    assert r.handle(alert(alertname="watchdog", level="watchdog")) == 200
+    assert tagged(discord)[-1] == "t-done" and ARCHIVE in discord.calls
+    calls = len(discord.calls)
+    r.handle(alert(alertname="watchdog", level="watchdog"))
+    assert len(discord.calls) == calls, "a settled post is read again"
 
 
 def test_an_unreadable_post_stays_open_and_still_clears(parts: Parts) -> None:
@@ -210,7 +228,7 @@ def test_an_unreadable_post_stays_open_and_still_clears(parts: Parts) -> None:
 def test_an_archived_post_reopens_when_its_alert_returns(parts: Parts) -> None:
     r, discord, fire = parts
     r.handle(alert())
-    discord.messages = said_by(REPORT.format("nothing"))
+    discord.messages = said_by(RESOLVED.format("nothing"))
     r.handle(alert("resolved"))
     assert r.handle(alert()) == 200
     assert discord.calls[-2] == (
@@ -228,7 +246,7 @@ def test_a_failed_clear_is_sent_again(parts: Parts) -> None:
     assert r.handle(alert("resolved")) == 502
     discord.fail_patch = False
     assert r.handle(alert("resolved")) == 200
-    assert discord.said("thread-1")[-1].startswith("Cleared")
+    assert tagged(discord)[-1] == "t-cleared"
 
 
 def test_a_deleted_post_clears_and_a_return_opens_a_new_one(parts: Parts) -> None:
@@ -243,9 +261,7 @@ def test_a_deleted_post_clears_and_a_return_opens_a_new_one(parts: Parts) -> Non
 def test_a_restart_opens_nothing_again(parts: Parts, tmp_path: Path) -> None:
     r, discord, fire = parts
     r.handle(alert())
-    again = relay.Relay(
-        tmp_path / "state.json", "forum", "guild", discord, fire, FakePing(), FIRST_LINE
-    )
+    again = relay.Relay(tmp_path / "state.json", "forum", "guild", discord, fire, FakePing())
     again.handle(alert())
     assert discord.threads == 1 and len(fire.texts) == 1
 
@@ -376,7 +392,7 @@ def test_many_series_of_one_rule_are_one_post_and_one_run(parts: Parts) -> None:
     post = opened(discord)
     assert post["name"] == "Disk filling · 22 at once"
     content = post["message"]["content"]
-    assert "svc0" in content and "- and 7 more" in content and "**Why it matters:**" in content
+    assert "svc4" in content and "svc5" not in content and "- and 17 more" in content
     assert '"svc21"' in fire.texts[0]
 
 
@@ -392,9 +408,9 @@ def test_a_series_joining_later_is_said_in_the_post_and_it_clears_with_the_last(
         "Also firing:\n- svc1 · **5 h**"
     ]
     r.handle(together(stopped("resolved", n=0), stopped(n=1)))
-    assert not discord.said("thread-1")[-1].startswith("Cleared")
+    assert "t-cleared" not in tagged(discord)
     r.handle(together(stopped("resolved", n=0), stopped("resolved", n=1)))
-    assert discord.said("thread-1")[-1].startswith("Cleared")
+    assert tagged(discord)[-1] == "t-cleared"
 
 
 def test_a_series_held_back_by_an_inhibit_does_not_keep_the_post_firing(parts: Parts) -> None:
@@ -403,7 +419,7 @@ def test_a_series_held_back_by_an_inhibit_does_not_keep_the_post_firing(parts: P
     r.handle(together(stopped(n=0), stopped(n=1)))
     r.handle(together(stopped(n=0)))
     r.handle(together(stopped("resolved", n=0)))
-    assert discord.said("thread-1")[-1].startswith("Cleared")
+    assert tagged(discord)[-1] == "t-cleared"
 
 
 def errors_alert(service: str) -> dict[str, Any]:
@@ -412,37 +428,20 @@ def errors_alert(service: str) -> dict[str, Any]:
     return errors
 
 
-def test_an_error_alert_shows_its_first_line_and_links_its_lines(tmp_path: Path) -> None:
-    discord, fire, asked = FakeDiscord(), FakeFire(), []
-
-    def first_line(query: str) -> str:
-        asked.append(query)
-        return "panic at ``` <@124> [x](http://evil)"
-
-    r = relay.Relay(tmp_path / "s.json", "forum", "guild", discord, fire, FakePing(), first_line)
-    assert r.handle(errors_alert("proxy")) == 200
-    # The day's first line: the rule reads the 24 clock hours before the one it fired in.
-    assert asked == ['_time:[2026-11-12T00:00:00Z, now] service_name:"proxy" level:in(error,fatal)']
-    post = opened(discord)["message"]
-    # The line stays in its code block, so it can mention or link no one.
-    assert "```\npanic at ''' <@124> [x](http://evil)\n```" in post["content"]
-    assert post["allowed_mentions"] == {"parse": [], "users": []}
-    link = re.search(r"\[Its lines\]\((\S+)\)", post["content"])
-    assert link and link.group(1).startswith("http://grafana.internal/explore?")
+def test_a_post_is_the_number_its_risk_and_links_only(parts: Parts) -> None:
+    r, discord, fire = parts
+    errors = errors_alert("proxy")
+    errors["alerts"][0]["annotations"].update(
+        harm="Faults go unseen.", action="Read the lines and fix it.", dashboard="http://g/d"
+    )
+    assert r.handle(errors) == 200
+    lines = opened(discord)["message"]["content"].splitlines()
+    assert lines[:2] == ["Full in: **5 h**", "Risk: Faults go unseen."]
+    link = re.fullmatch(r"\[Logs\]\((\S+)\) · \[Graph\]\(http://g/d\)", lines[2])
+    assert link and len(lines) == 3, "what to do is the agent's, read from the rule"
     pane = json.loads(urllib.parse.unquote(link.group(1).split("panes=")[1]))
     assert pane["a"]["queries"][0]["expr"] == 'service_name:"proxy" level:in(error,fatal)'
-    # The agent gets the query, never the line, whose text comes from outside.
-    assert "panic" not in fire.texts[0] and "level:in(error,fatal)" in fire.texts[0]
-
-
-def test_an_error_alert_still_posts_when_the_log_store_does_not_answer(tmp_path: Path) -> None:
-    def first_line(query: str) -> str:
-        raise OSError("gateway down")
-
-    discord = FakeDiscord()
-    r = relay.Relay(tmp_path / "s.json", "f", "g", discord, FakeFire(), FakePing(), first_line)
-    assert r.handle(errors_alert("x")) == 200
-    assert "did not answer" in opened(discord)["message"]["content"]
+    assert "Read the lines" in fire.texts[0]
 
 
 def test_a_query_built_from_a_label_the_prompt_refuses_stays_out_of_it() -> None:
@@ -464,3 +463,18 @@ def test_only_a_request_with_alertmanagers_login_is_an_alert() -> None:
     assert relay.from_alertmanager("Bearer s3cret", "s3cret")
     for header in (None, "", "Bearer", "Bearer wrong", "Basic s3cret", "bearer s3cret"):
         assert not relay.from_alertmanager(header, "s3cret")
+
+
+def test_a_session_posts_a_verdict_and_it_settles_the_post_at_once(
+    parts: Parts, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    r, discord, _ = parts
+    monkeypatch.setattr("sys.stdin", io.StringIO("Fixed it, I think."))
+    assert relay._command(r, ["verdict", "thread-1"]) == 2
+    assert not discord.said("thread-1"), "a malformed verdict is posted"
+    discord.messages = said_by(RESOLVED.format("nothing"))
+    monkeypatch.setattr("sys.stdin", io.StringIO(RESOLVED.format("nothing")))
+    assert relay._command(r, ["verdict", "thread-1"]) == 0
+    assert discord.said("thread-1") == [RESOLVED.format("nothing")]
+    assert tagged(discord)[-1] == "t-done" and ARCHIVE in discord.calls
+    assert capsys.readouterr().out == "Done\n"

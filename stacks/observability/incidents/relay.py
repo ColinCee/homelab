@@ -5,9 +5,18 @@ Alertmanager sends each rule's firing series here together (alertmanager.yml). A
 series opens a post tagged Firing, mentioning Colin if it is `now`, listing every series firing with
 it, and fires the agent's routine once; a series that joins later is said in the same post, with no
 new run, so one cause behind many series (17 November 2026: 22 services at once) is one post and one
-run; repeats change nothing; the last series' end posts Cleared in the same post. The watchdog is
-passed on to Healthchecks.io as a ping, so a dead relay stops the pings, and a failing one stops the
-watchdog (rules.yml). It takes an alert only with Alertmanager's login (from_alertmanager).
+run; repeats change nothing; the last series' end tags it Cleared. A number back in bounds is not
+a fixed cause, so only a verdict (homelab-oncall, "Verdict") tags it Done or Noise and archives it,
+or tags it Needs you. The watchdog is passed on to Healthchecks.io as a ping, so a dead relay stops
+the pings, and a failing one stops the watchdog (rules.yml). It takes an alert only with
+Alertmanager's login (from_alertmanager).
+
+A session on the Beelink reads and settles posts with the relay's bot, whose token stays here,
+through `docker exec -i observability-incidents-1 python3 -I /relay.py`:
+
+    open              the posts not archived
+    read THREAD       a post's messages
+    verdict THREAD    posts the verdict on stdin and settles the post
 """
 
 from __future__ import annotations
@@ -17,6 +26,7 @@ import json
 import logging
 import os
 import re
+import sys
 import urllib.error
 import urllib.parse
 from collections.abc import Callable
@@ -44,27 +54,22 @@ FORGET_AFTER = timedelta(days=3)
 # (intrusion.yml: ssh-login-elsewhere, ci-host-updated), so theirs never do.
 OUTSIDE = frozenset({"user", "from", "device", "author", "commit"})
 PLAIN = re.compile(r"[\w.:/@-]{0,64}")
-# An alert whose annotation `logs` is a LogsQL query (rules.yml: errors-logged) shows its first
-# line, cut to this, and a link to its lines in Grafana's Logs data source.
-LINE_MAX = 500
-# Series listed in a post; more are counted, so its advice and links fit.
-LISTED_MAX = 15
-# errors-logged reads the last 24 clock hours, so its first line came at most 25 hours before it.
-LINES_SINCE = timedelta(hours=25)
-# The newest messages a cleared post's agent report is looked for in.
-REPORT_WITHIN = 50
-# The agent's report line (homelab-oncall, "Report"), however its Markdown dresses it.
-NEEDS_YOU = re.compile(r"^[\s>*_-]*needs you\b[\s*_:-]+(.*)$", re.IGNORECASE | re.MULTILINE)
+# Series listed in a post; more are counted, so a post reads at a glance.
+LISTED_MAX = 5
+# The newest messages a post's verdict is looked for in.
+VERDICT_WITHIN = 50
+# A verdict is three lines this long at most, so a post reads at a glance.
+VERDICT_LINE_MAX = 120
+VERDICT_HEAD = re.compile(r"^\W*(resolved|noise)\s*:\s*\S", re.IGNORECASE)
+# A verdict's kind, and the tag it sets when Colin has no step left.
+SETTLED = {"resolved": "Done", "noise": "Noise"}
 NOT_STARTED = "On-call agent not started:"
 EXPLORE = "http://grafana.internal/explore?schemaVersion=1&orgId=1&panes="
-GATEWAY = "http://gateway:5080/logs/select/logsql/query"
 
 # Discord's answer: an object, or a list for a post's messages.
 Discord = Callable[[str, str, dict[str, Any] | None], Any]
 Fire = Callable[[str], str]
 Ping = Callable[[], None]
-# The first line a LogsQL query finds, "" for none.
-FirstLine = Callable[[str], str]
 FAILED = (OSError, KeyError, ValueError, TypeError, AttributeError)
 # Calls to one service failing this long are an error, not a blip (telemetry.Failures): Alertmanager
 # sends a failed alert again within minutes, and the watchdog pings each minute.
@@ -94,7 +99,6 @@ class Relay:
         discord: Discord,
         fire: Fire,
         ping: Ping,
-        first_line: FirstLine,
     ) -> None:
         self.state_file = state_file
         self.forum = forum
@@ -106,7 +110,6 @@ class Relay:
         self.discord = _tracked(discord, self.discord_failures)
         self.fire = _tracked(fire, self.routine)
         self.ping = _tracked(ping, self.healthchecks)
-        self.first_line = first_line
         self._tags: dict[str, str] | None = None
         self.state = self._load()
 
@@ -118,6 +121,7 @@ class Relay:
         for alert in alerts:
             if alert["labels"].get("alertname") == "watchdog":
                 self._watchdog(alert)
+                self._settle_cleared()
                 continue
             rules.setdefault(str(alert["labels"].get("alertname", "")), []).append(alert)
         for rule, series in rules.items():
@@ -155,39 +159,48 @@ class Relay:
         post["series"] = sorted(a["fingerprint"] for a in firing)
         post["seen"] = _now().isoformat()
         if not post["series"]:
-            text = (
-                "Cleared: the number is back within bounds; that does not mean the cause is fixed."
-            )
-            marked = self._retag(post["thread"], "Cleared", text)
+            marked = self._retag(post["thread"], "Cleared")
             if marked is False:
                 return False
             post["cleared"] = _now().isoformat()
             log.info("cleared a post", extra={"post": post["thread"]})
             if marked:
-                self._archive_unless_waiting(post["thread"], post.get("agent", True))
+                post["settled"] = bool(self.settle(post["thread"]))
         self._save()
         return True
 
-    def _archive_unless_waiting(self, thread: str, agent: bool) -> None:
-        """Takes a cleared post out of the forum's list unless the on-call agent's report names a
-        step for Colin (homelab-oncall, "Report"), or its agent has not reported yet and archives
-        it itself: archived, it stays searchable."""
+    def _settle_cleared(self) -> None:
+        """A verdict posted after its alert cleared, by the on-call agent, is acted on within a
+        minute, at the watchdog's next ping."""
+        waiting = [p for p in self.state["posts"].values() if p["cleared"] and not p.get("settled")]
+        for post in waiting:
+            post["settled"] = bool(self.settle(post["thread"]))
+        if waiting:
+            self._save()
+
+    def settle(self, thread: str) -> str | None:
+        """Tags a post from its newest verdict, and archives it unless Colin has a step left:
+        archived, it stays searchable. The tag set, None while it has no verdict or cannot be
+        read, so the post stays in the list, which errs toward Colin seeing it."""
         try:
             messages = self.discord(
-                "GET", f"/channels/{thread}/messages?limit={REPORT_WITHIN}", None
+                "GET", f"/channels/{thread}/messages?limit={VERDICT_WITHIN}", None
             )
-            step = _report(messages, thread)
-            if step or (step is None and agent):
-                why = "a step for Colin" if step else "no report yet"
-                log.info("a cleared post stays", extra={"post": thread, "why": why})
-                return
-            self.discord("PATCH", f"/channels/{thread}", {"archived": True})
+            found = _newest_verdict(messages, thread)
+            if found is None:
+                return None
+            kind, step = found
+            tag = "Needs you" if step else SETTLED[kind]
+            # An archived post takes no tag change.
+            self.discord("PATCH", f"/channels/{thread}", {"archived": False, **self._tags_for(tag)})
+            if not step:
+                self.discord("PATCH", f"/channels/{thread}", {"archived": True})
         except FAILED as e:
-            # The post stays in the list, which errs toward Colin seeing it.
             level = self.discord_failures.level(e)
-            log.log(level, "cannot archive a post", extra={"post": thread, "error": str(e)})
-            return
-        log.info("archived a post", extra={"post": thread})
+            log.log(level, "cannot settle a post", extra={"post": thread, "error": str(e)})
+            return None
+        log.info("settled a post", extra={"post": thread, "tag": tag})
+        return tag
 
     def _open(self, rule: str, firing: list[dict[str, Any]]) -> bool:
         alert = firing[0]
@@ -198,7 +211,7 @@ class Relay:
             if marked is False:
                 return False
             if marked:
-                post.update(seen=_now().isoformat(), cleared=None, series=series)
+                post.update(seen=_now().isoformat(), cleared=None, settled=False, series=series)
                 self._save()
                 return True
         try:
@@ -208,7 +221,7 @@ class Relay:
                 {
                     "name": _title(firing)[:100],
                     "message": {
-                        "content": _post(firing, self._line(alert)),
+                        "content": _post(firing),
                         "allowed_mentions": _mentions(alert),
                     },
                     **self._tags_for("Firing"),
@@ -231,28 +244,26 @@ class Relay:
         log.info(
             "opened a post", extra={"post": thread, "alertname": alert["labels"].get("alertname")}
         )
-        started = self._start_agent(firing, thread)
-        self.state["posts"][rule]["agent"] = not started.startswith(NOT_STARTED)
-        self._save()
-        self._say(thread, started)
+        self._say(thread, self._start_agent(firing, thread))
         return True
 
     def _retag(
-        self, thread: str, tag: str, text: str, mentions: dict[str, list[str]] | None = None
+        self, thread: str, tag: str, text: str = "", mentions: dict[str, list[str]] | None = None
     ) -> bool | None:
         """Whether the post took the change; None when it is gone, deleted by hand, so a return
         opens a new one."""
         try:
             # Discord archives an idle post, and an archived one takes no message or tag change.
             self.discord("PATCH", f"/channels/{thread}", {"archived": False, **self._tags_for(tag)})
-            self.discord(
-                "POST",
-                f"/channels/{thread}/messages",
-                {
-                    "content": _mention(mentions) + text,
-                    "allowed_mentions": mentions or {"parse": []},
-                },
-            )
+            if text:
+                self.discord(
+                    "POST",
+                    f"/channels/{thread}/messages",
+                    {
+                        "content": _mention(mentions) + text,
+                        "allowed_mentions": mentions or {"parse": []},
+                    },
+                )
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 log.info("a post was deleted", extra={"post": thread})
@@ -289,24 +300,7 @@ class Relay:
         runs["count"] += 1
         self._save()
         log.info("started the on-call agent", extra={"session": url})
-        return f"On-call agent: {url}"
-
-    def _line(self, alert: dict[str, Any]) -> str | None:
-        """The first line its `logs` query finds, None for an alert without one."""
-        query = alert["annotations"].get("logs")
-        if not query:
-            return None
-        try:
-            starts = datetime.fromisoformat(str(alert.get("startsAt")).replace("Z", "+00:00"))
-        except ValueError:
-            starts = _now()
-        since = (starts - LINES_SINCE).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        try:
-            return self.first_line(f"_time:[{since}, now] {query}")
-        except FAILED as e:
-            # A warning: the post still opens, with the link; an error here would post again.
-            log.warning("cannot read the first line", extra={"error": str(e)})
-            return "(the log store did not answer; open the link)"
+        return f"[On-call agent]({url})"
 
     def _say(self, thread: str, text: str) -> None:
         try:
@@ -369,17 +363,31 @@ def _is_alert(alert: object) -> bool:
     )
 
 
-def _report(messages: object, thread: str) -> str | None:
-    """The step in the newest "Needs you" line in MESSAGES, newest first as Discord lists them:
-    "" for nothing, None when no report is there. The post's first message, which shares its id
-    and holds log text, is never one."""
+def verdict(text: str) -> tuple[str, str] | None:
+    """A verdict's kind and Colin's step ("" for none), or None when TEXT is not one:
+
+    ✅ Resolved: the cause, in a line        or   🔇 Noise: why it is not a fault
+    Fix: the change and its pull request, or nothing
+    You: Colin's one step, or nothing
+    """
+    lines = text.strip().splitlines()
+    if len(lines) != 3 or any(len(line) > VERDICT_LINE_MAX for line in lines):
+        return None
+    head = VERDICT_HEAD.match(lines[0])
+    if not head or not lines[1].startswith("Fix:") or not lines[2].startswith("You:"):
+        return None
+    step = lines[2].removeprefix("You:").strip(" .")
+    return str(head[1]).lower(), "" if step.lower() in ("nothing", "none", "") else step
+
+
+def _newest_verdict(messages: object, thread: str) -> tuple[str, str] | None:
+    """The newest verdict in MESSAGES, newest first as Discord lists them. The post's own first
+    message, which shares its id, is never one."""
     for message in messages if isinstance(messages, list) else []:
-        if not isinstance(message, dict) or message.get("id") == thread:
-            continue
-        found = NEEDS_YOU.findall(str(message.get("content", "")))
-        if found:
-            step = str(found[-1]).strip(" *_.")
-            return "" if step.lower() in ("nothing", "none") else step
+        if isinstance(message, dict) and message.get("id") != thread:
+            found = verdict(str(message.get("content", "")))
+            if found:
+                return found
     return None
 
 
@@ -437,25 +445,18 @@ def _title(firing: list[dict[str, Any]]) -> str:
     return " · ".join([name, *_series(alert)])
 
 
-def _post(firing: list[dict[str, Any]], line: str | None = None) -> str:
+def _post(firing: list[dict[str, Any]]) -> str:
+    """The number, its harm and links: what to do is the agent's, which reads it from the rule."""
     alert = firing[0]
     a = alert["annotations"]
     measure = a.get("measure", "Value")
     one = f"{measure}: **{_shown(alert)}**"
     head = _listed(f"{measure}:", firing) if len(firing) > 1 else one
-    lines = [
-        head,
-        f"**Why it matters:** {a.get('harm', '')}",
-        f"**What to do:** {a.get('action', '')}",
-    ]
-    if a.get("logs"):
-        # A code block, which no text in the line can close or turn into a mention or link.
-        text = (line or "(none found)").replace("`", "'")[:LINE_MAX]
-        lines += [f"**First line:**\n```\n{text}\n```", f"[Its lines]({_explore(a['logs'])})"]
-    if a.get("dashboard"):
-        lines.append(f"[Dashboards]({a['dashboard']})")
+    links = [f"[Logs]({_explore(a['logs'])})"] if a.get("logs") else []
+    links += [f"[Graph]({a['dashboard']})"] if a.get("dashboard") else []
+    lines = [head, f"Risk: {a.get('harm', '')}", " · ".join(links)]
     # The mention first, so the cut never drops it.
-    return (_mention(_mentions(alert)) + "\n".join(lines))[:2000]
+    return (_mention(_mentions(alert)) + "\n".join(line for line in lines if line))[:2000]
 
 
 def _explore(query: str) -> str:
@@ -464,14 +465,6 @@ def _explore(query: str) -> str:
     query_ = {"refId": "A", "datasource": source, "expr": query, "queryType": "instant"}
     pane = {"datasource": "logs", "queries": [query_], "range": {"from": "now-1h", "to": "now"}}
     return EXPLORE + urllib.parse.quote(json.dumps({"a": pane}, separators=(",", ":")))
-
-
-def _first_line(login: str, query: str) -> str:
-    """The oldest line QUERY finds, through the read-only gateway."""
-    sent = urllib.parse.urlencode({"query": f"{query} | sort by (_time) | limit 1"})
-    raw = telemetry.http(f"{GATEWAY}?{sent}", login=login, timeout=10, tries=2)
-    found = json.loads(raw.splitlines()[0]) if raw.strip() else {}
-    return str(found.get("_msg", ""))
 
 
 def _snapshot(firing: list[dict[str, Any]], post: str) -> str:
@@ -509,7 +502,41 @@ def _request(url: str, method: str, headers: dict[str, str], body: dict[str, Any
     return answer or {}
 
 
-def main() -> None:
+def _command(relay: Relay, argv: list[str]) -> int:
+    """`open`, `read THREAD` or `verdict THREAD` with the verdict on stdin (the module's usage),
+    its answer on stdout for the session that ran it."""
+    out = sys.stdout.write
+    match argv:
+        case ["open"]:
+            relay._tags_for("Firing")
+            tags = {v: k for k, v in (relay._tags or {}).items()}
+            threads = relay.discord("GET", f"/guilds/{relay.guild}/threads/active", None)
+            for t in threads.get("threads", []):
+                if t.get("parent_id") == relay.forum:
+                    tag = ", ".join(tags.get(i, i) for i in t.get("applied_tags", []))
+                    out(f"{t['id']}  {tag:10}  {t.get('name', '')}\n")
+        case ["read", thread]:
+            messages = relay.discord("GET", f"/channels/{thread}/messages?limit=50", None)
+            for m in reversed(messages if isinstance(messages, list) else []):
+                out(f"--- {m.get('timestamp', '')[:16]}\n{m.get('content', '')}\n")
+        case ["verdict", thread]:
+            text = sys.stdin.read().strip()
+            if verdict(text) is None:
+                sys.stderr.write(f"Not a verdict:{verdict.__doc__}\n")
+                return 2
+            relay.discord(
+                "POST",
+                f"/channels/{thread}/messages",
+                {"content": text, "allowed_mentions": {"parse": []}},
+            )
+            out(f"{relay.settle(thread) or 'posted; not settled (see the log)'}\n")
+        case _:
+            sys.stderr.write(f"{__doc__}\n")
+            return 2
+    return 0
+
+
+def main(argv: list[str]) -> int:
     bot = {
         "Authorization": f"Bot {telemetry.secret('incidents_discord_bot_token')}",
         "User-Agent": "DiscordBot (homelab, 1)",
@@ -521,9 +548,6 @@ def main() -> None:
         "User-Agent": "homelab-incidents/1",
     }
     routine = os.environ.get("ONCALL_ROUTINE", "")
-    healthchecks = telemetry.secret("healthchecks_ping")
-    reader = f"agents@homelab.internal:{telemetry.secret('agents_password')}"
-    alertmanager = telemetry.secret("alertmanager_password")
     fire_url = FIRE.format(routine=routine)
 
     def discord(method: str, path: str, body: dict[str, Any] | None) -> Any:  # noqa: ANN401
@@ -537,7 +561,7 @@ def main() -> None:
         )
 
     def ping() -> None:
-        telemetry.http(healthchecks, method="POST", timeout=10)
+        telemetry.http(telemetry.secret("healthchecks_ping"), method="POST", timeout=10)
 
     relay = Relay(
         Path("/state/state.json"),
@@ -546,8 +570,10 @@ def main() -> None:
         discord,
         fire,
         ping,
-        lambda query: _first_line(reader, query),
     )
+    if argv:
+        return _command(relay, argv)
+    alertmanager = telemetry.secret("alertmanager_password")
 
     class Handler(telemetry.RequestHandler):
         timeout = 10
@@ -572,8 +598,9 @@ def main() -> None:
 
     # One request at a time: Alertmanager's retry of a slow post waits, then finds it already open.
     HTTPServer(("", PORT), Handler).serve_forever()
+    return 0
 
 
 if __name__ == "__main__":
     telemetry.start()
-    main()
+    raise SystemExit(main(sys.argv[1:]))
