@@ -431,7 +431,7 @@ services:
   # Probes the flight tracker's public API (blackbox/blackbox.yml) for Prometheus, not Alloy: it probes any address
   # its caller names, so Alloy, which reads the journal, must not reach it.
   blackbox:
-    image: prom/blackbox-exporter:v0.29.1-distroless@sha256:4d6d2d50ecabf3a0b10e8f6f5c4b14fc0c2326dcc2f7fe161668de722d5bf61e
+    image: prom/blackbox-exporter:v0.30.0-distroless@sha256:61f75cc47f11a58f7bdc988f37a00cfff787bcf4a2ccd34c4d87ca49f170398e
     restart: unless-stopped
     command: ["--config.file=/etc/blackbox/blackbox.yml", "--log.format=json"]
     read_only: true
