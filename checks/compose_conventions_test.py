@@ -158,7 +158,8 @@ def test_only_listed_services_share_a_network_with_the_tunnel() -> None:
     }
     tunnel = joined.pop(TUNNEL)
     peers = {name for name, networks in joined.items() if networks & tunnel}
-    assert peers == TUNNEL_PEERS.keys(), "list each new peer in TUNNEL_PEERS with its reason"
+    assert not peers - TUNNEL_PEERS.keys(), f"list in TUNNEL_PEERS: {peers - TUNNEL_PEERS.keys()}"
+    assert not TUNNEL_PEERS.keys() - peers, f"no longer peers: {TUNNEL_PEERS.keys() - peers}"
 
 
 def test_a_start_first_service_can_run_twice_and_says_when_it_is_ready() -> None:

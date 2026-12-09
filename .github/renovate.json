@@ -97,9 +97,10 @@
       "matchPackageNames": ["caddy", "caddyserver/caddy"]
     },
     {
-      "description": "Strangers' requests reach it, and Cloudflare's security fixes ship as plain releases that the vulnerability alerts never see, so the 3-day wait would hold a fix back. Cloudflare alone publishes it.",
+      "description": "Strangers' requests reach it, and vulnerability alerts never cover a Docker image, so the 3-day wait would hold a Cloudflare security fix back. It holds the tunnel token, so a release with no wait waits for Colin instead.",
       "matchPackageNames": ["cloudflare/cloudflared"],
-      "minimumReleaseAge": "0 days"
+      "minimumReleaseAge": "0 days",
+      "automerge": false
     }
   ],
   "customManagers": [
