@@ -84,9 +84,8 @@ groups:
           unit: ' min ago'
           harm: A second connector running the tunnel's token, someone else answering for its public names,
             would go unseen.
-          action: 'Check `docker logs --tail 50 tunnel-connectors-1` on the Beelink: a 403 is the token,
-            which `cloudflare_tunnel_read_token` holds (docs/secrets.md); otherwise `docker compose up
-            -d` in /home/colin/code/homelab/stacks/tunnel.'
+          action: 'Check `docker logs --tail 50 tunnel-cloudflare-1` on the Beelink for "cannot count":
+            a 403 is `cloudflare_api_token` (docs/secrets.md); otherwise `docker compose up -d` in /home/colin/code/homelab/stacks/tunnel.'
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
       - alert: shipped-chart-stale

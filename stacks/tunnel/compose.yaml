@@ -31,40 +31,6 @@ services:
       observability-tunnel-metrics:
         ipv4_address: 10.201.0.18
 
-  # Counts the tunnel's connectors each minute for intrusion.yml's tunnel-connector-added. Not in cloudflared or the
-  # Pulumi container: a token that only reads tunnels, beside neither the tunnel's token nor one that edits it.
-  connectors:
-    image: python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
-    restart: unless-stopped
-    command: ["python", "-I", "/connectors.py"]
-    init: true
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
-    user: "65534:65534"
-    mem_limit: 64m
-    labels:
-      homelab.config-hash: ${CONFIG_HASH_CONNECTORS:-}
-    # Its loop writes each minute. The file is on the host, so after a restart the last container's write passes for up
-    # to 3 minutes.
-    healthcheck:
-      test: ["CMD-SHELL", "find /metrics/tunnel-connectors.prom -mmin -3 | grep -q ."]
-      interval: 60s
-      timeout: 5s
-      start_period: 90s
-      start_interval: 2s
-    volumes:
-      - ./connectors.py:/connectors.py:ro
-      - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro
-      # Read by Alloy's textfile collector.
-      - /var/lib/homelab-metrics:/metrics
-    secrets:
-      - cloudflare_tunnel_read_token
-    # default: its way out to Cloudflare's API.
-    networks:
-      - default
-
   cloudflare:
     build:
       # The repository root: the image installs uv.lock's cloudflare group.
@@ -93,7 +59,11 @@ services:
       - /tmp
     volumes:
       - ./cloudflare.py:/cloudflare.py:ro
+      # Imported by cloudflare.py: -I leaves the script's folder off the path.
+      - ./connectors.py:/usr/local/lib/python3.15/site-packages/connectors.py:ro
       - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro
+      # connectors.py's count, read by Alloy's textfile collector.
+      - /var/lib/homelab-metrics:/metrics
       - pulumi-state:/pulumi/state
     secrets:
       - cloudflare_api_token
@@ -116,8 +86,6 @@ secrets:
     file: ../../secrets/cf_tunnel_token
   cloudflare_api_token:
     file: ../../secrets/cloudflare_api_token
-  cloudflare_tunnel_read_token:
-    file: ../../secrets/cloudflare_tunnel_read_token
 
 networks:
   # Each published service joins it; it has no way out, so a service reaches the internet only on its own network.

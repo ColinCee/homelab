@@ -13,9 +13,9 @@ LEFT = {"id": "b", "conns": [{"is_pending_reconnect": True}]}
 
 
 class Cloudflare:
-    def __init__(self, clients: list[dict[str, Any]], accounts: int = 1) -> None:
+    def __init__(self, clients: list[dict[str, Any]], zones: int = 1) -> None:
         self.clients = clients
-        self.accounts = accounts
+        self.zones = zones
         self.asked: list[str] = []
         self.down = False
 
@@ -25,8 +25,10 @@ class Cloudflare:
         self.asked.append(path)
         if self.down:
             raise urllib.error.HTTPError(url, 503, "down", Message(), None)
-        if path == "/accounts":
-            return {"result": [{"id": f"acct{n}"} for n in range(self.accounts)]}
+        if path == "/zones?name=colincheung.dev":
+            return {
+                "result": [{"id": f"z{n}", "account": {"id": "acct0"}} for n in range(self.zones)]
+            }
         if path == "/accounts/acct0/cfd_tunnel?name=beelink&is_deleted=false":
             return {"result": [{"id": "tun"}]}
         assert path == "/accounts/acct0/cfd_tunnel/tun/connections"
@@ -89,9 +91,9 @@ def test_a_failure_keeps_the_last_count_and_finds_the_tunnel_again(
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 
-def test_a_token_reaching_more_than_one_account_is_an_error(
+def test_a_zone_not_found_once_is_an_error(
     out: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    assert run(Cloudflare([LIVE], accounts=2), monkeypatch) is None
+    assert run(Cloudflare([LIVE], zones=0), monkeypatch) is None
     assert not out.exists()
     assert [r.levelno for r in caplog.records] == [logging.ERROR]

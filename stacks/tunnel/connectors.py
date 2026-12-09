@@ -1,8 +1,8 @@
 """Counts the connectors running the Beelink's tunnel each minute and writes the count where Alloy's
 textfile collector reads it (/var/lib/homelab-metrics), for intrusion.yml's tunnel-connector-added.
 The Beelink runs one; another is someone running the tunnel's token elsewhere, who would answer for
-its public names. Its token only reads tunnels, so this finds the account and tunnel rather than
-naming them."""
+its public names. It runs beside cloudflare.py's apply, with the token that already reads the tunnel
+there, so no second container holds one."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from typing import Any
 import telemetry
 
 API = "https://api.cloudflare.com/client/v4"
+ZONE = "colincheung.dev"
 TUNNEL = "beelink"
 OUT = Path("/metrics/tunnel-connectors.prom")
 EVERY_S = 60
@@ -31,11 +32,12 @@ def get(path: str, token: str) -> Any:  # noqa: ANN401 - Cloudflare's JSON, read
 
 
 def connections_path(token: str) -> str:
-    """The tunnel's connections, in the one account the token reaches."""
-    [account] = get("/accounts", token)
+    """The tunnel's connections, in the zone's account, as cloudflare.py finds them."""
+    [zone] = get(f"/zones?{urllib.parse.urlencode({'name': ZONE})}", token)
+    account = zone["account"]["id"]
     query = urllib.parse.urlencode({"name": TUNNEL, "is_deleted": "false"})
-    [tunnel] = get(f"/accounts/{account['id']}/cfd_tunnel?{query}", token)
-    return f"/accounts/{account['id']}/cfd_tunnel/{tunnel['id']}/connections"
+    [tunnel] = get(f"/accounts/{account}/cfd_tunnel?{query}", token)
+    return f"/accounts/{account}/cfd_tunnel/{tunnel['id']}/connections"
 
 
 def live(clients: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -87,16 +89,11 @@ def count_once(token: str, path: str | None, failures: telemetry.Failures) -> st
     return path
 
 
-def main() -> None:
-    token = telemetry.secret("cloudflare_tunnel_read_token")
+def watch(token: str) -> None:
+    """Counts each minute, forever; cloudflare.py runs it in a thread of its own."""
     failures = telemetry.Failures(ERROR_AFTER_S)
     path = None
     while True:
         started = time.time()
         path = count_once(token, path, failures)
         time.sleep(max(1.0, EVERY_S - (time.time() - started)))
-
-
-if __name__ == "__main__":
-    telemetry.start()
-    main()

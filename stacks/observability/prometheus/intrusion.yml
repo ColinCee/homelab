@@ -135,7 +135,7 @@ groups:
             Someone running the tunnel's token gets a share of the requests to api., deploy. and observe.colincheung.dev,
             and with them whatever those carry, such as the gateway login.
           action: >-
-            Read `docker logs --since 30m tunnel-connectors-1` on the Beelink: each "connector" line names one's origin
+            Read `docker logs --since 30m tunnel-cloudflare-1 | grep connector` on the Beelink: each "connector" line names one's origin
             address and Cloudflare location. One whose address is not the home connection is not yours: follow
             "Suspected compromise" in docs/recovery.md.
           dashboard: http://grafana.internal/d/home
