@@ -134,7 +134,6 @@ TUNNEL_PEERS = {
     "flight-tracker/backend": "tunnel: api.colincheung.dev",
     "observability/gateway": "observability-read: observe.colincheung.dev, for the on-call agent",
     "observability/alloy": "observability-tunnel-metrics: its metrics scrape",
-    "tunnel/cloudflare": "tunnel_default: its stack's default network",
 }
 
 
@@ -160,6 +159,15 @@ def test_only_listed_services_share_a_network_with_the_tunnel() -> None:
     peers = {name for name, networks in joined.items() if networks & tunnel}
     assert not peers - TUNNEL_PEERS.keys(), f"list in TUNNEL_PEERS: {peers - TUNNEL_PEERS.keys()}"
     assert not TUNNEL_PEERS.keys() - peers, f"no longer peers: {TUNNEL_PEERS.keys() - peers}"
+
+
+def test_the_wall_holds_the_tunnels_way_out_by_its_bridge() -> None:
+    spec = stacks()[Path(__file__).parents[1] / "stacks" / "tunnel"]
+    bridge = spec["networks"]["out"]["driver_opts"]["com.docker.network.bridge.name"]
+    networks = spec["services"]["cloudflared"]["networks"]
+    assert "out" in networks and "default" not in networks, "its one way out is out"
+    wall = (Path(__file__).parents[1] / "ci-runner/net/homelab-ci.nft").read_text(encoding="utf-8")
+    assert f'iifname "{bridge}" jump from_tunnel' in wall
 
 
 def test_a_start_first_service_can_run_twice_and_says_when_it_is_ready() -> None:

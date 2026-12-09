@@ -1,7 +1,8 @@
 """Write what the intrusion alerts read (prometheus/intrusion.yml) to security.prom:
-the last hour's CI-host installs and SSH logins from the journal, every tailnet device and when
-it was added, and every way into the Beelink: Colin's SSH keys, the accounts that can log in and
-the members of the groups that are root in all but name.
+the last hour's CI-host installs, SSH logins and cloudflared's blocked calls out from the
+journal, every tailnet device and when it was added, and every way into the Beelink: Colin's
+SSH keys, the accounts that can log in and the members of the groups that are root in all but
+name.
 Also two host facts for group homelab: whether a reboot waits, and how many security updates
 wait; unattended-upgrades should clear both within a day.
 A device, an SSH login's device or a way in is known="true" only if it was there at the first
@@ -46,13 +47,16 @@ REBOOT = Path("/run/reboot-required")
 UPDATES = Path("/var/lib/update-notifier/updates-available")
 # ESM's updates are counted on lines of their own, and those not enabled cannot be installed.
 SECURITY = re.compile(r"(\d+) of these updates (?:is a|are) standard security update")
-# update.py after an install, sshd, and Tailscale SSH.
+# update.py after an install, sshd, Tailscale SSH, and the wall's log of cloudflared's drops.
 IDENTIFIERS = (
     "homelab-ci-update",
     "sshd",
     "sshd-session",
     "tailscaled",
+    "kernel",
 )
+# ci-runner/net/homelab-ci.nft, from_tunnel.
+TUNNEL_DROP = "homelab-tunnel-out-drop "
 
 FIELDS = re.compile(r"(\w+)=(\S+)")
 SSH_LOGIN = re.compile(r"^Accepted \S+ for (\S+) from (\S+) port ")
@@ -62,10 +66,12 @@ TAILSCALE_SSH = re.compile(
 LABELS = {
     "ci_host_install": ("author", "commit"),
     "ssh_login": ("user", "from", "device"),
+    "tunnel_call_out": ("to",),
 }
 HELP = {
     "ci_host_install": "When update.py last installed this commit as root, in the last hour.",
     "ssh_login": "When this user last logged in over SSH from this address, in the last hour.",
+    "tunnel_call_out": "When cloudflared last tried this address:port past the wall, last hour.",
 }
 
 Events = dict[str, dict[tuple[str, ...], float]]
@@ -99,6 +105,8 @@ def events(entries: Iterable[dict[str, Any]], devices: dict[str, str]) -> Events
         ):
             user, address = login.groups()
             kind, values = "ssh_login", (user, address, devices.get(address, ""))
+        elif name == "kernel" and message.startswith(TUNNEL_DROP):
+            kind, values = "tunnel_call_out", (f"{fields.get('DST', '')}:{fields.get('DPT', '')}",)
         else:
             continue
         when = int(entry["__REALTIME_TIMESTAMP"]) / 1e6

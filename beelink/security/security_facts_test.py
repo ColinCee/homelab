@@ -66,6 +66,14 @@ def test_each_event_keeps_its_newest_time_and_who() -> None:
         ),
         # A line that is not UTF-8 comes as a list of bytes.
         entry("sshd", [65, 255], 190),
+        entry(
+            "kernel",
+            "homelab-tunnel-out-drop IN=br-1a2b OUT= MAC=02:42 SRC=10.201.0.26 DST=203.0.113.7 "
+            "LEN=60 TTL=64 ID=1 DF PROTO=TCP SPT=40000 DPT=443 WINDOW=64240 RES=0x00 SYN URGP=0",
+            200,
+        ),
+        # The kernel's other lines are not the wall's.
+        entry("kernel", "br-1a2b: port 1(veth0) entered forwarding state", 210),
     ]
     _, names = security_facts.tailnet(STATUS)
 
@@ -77,6 +85,7 @@ def test_each_event_keeps_its_newest_time_and_who() -> None:
             ("ci-peer", "100.64.0.10", "desktop"): 170,
             ("colin", "203.0.113.9", ""): 180,
         },
+        "tunnel_call_out": {("203.0.113.7:443",): 200},
     }
 
 

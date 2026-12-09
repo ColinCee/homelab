@@ -42,11 +42,12 @@ class FakeHost:
         self, reached: frozenset[str] = frozenset(), counterless: str = "", silent: str = ""
     ) -> None:
         self.ran: list[list[str]] = []
-        self.drops = {"from_container": 0, "forward": 0}
+        self.drops = {"from_container": 0, "forward": 0, "from_tunnel": 0}
         self.reached = reached
         self.counterless = counterless
         self.silent = silent
         self.ports = PORTS
+        self.no_tunnel = False
 
     def run(
         self, command: list[str], *, show: bool = False, quiet: bool = False
@@ -65,6 +66,22 @@ class FakeHost:
             case ["nft", "-j", "list", "chain", "inet", "homelab_wall", name]:
                 code = 1 if name == self.counterless else 0
                 out = chain(self.drops[name])
+            case ["docker", "network", "inspect", "tunnel-out"]:
+                code = 1 if self.no_tunnel else 0
+            case [
+                "docker",
+                "run",
+                "--rm",
+                "--network",
+                "tunnel-out",
+                _,
+                "nc",
+                "-w",
+                "3",
+                host,
+                port,
+            ]:
+                code = self.probe("from_tunnel", f"{host}:{port}")
             case ["docker", "run", "--rm", "--network", _, _, "nc", "-w", "3", host, port]:
                 code = self.probe("from_container", f"{host}:{port}")
             case ["ip", "netns", "exec", _, "timeout", "3", "bash", "-c", tcp]:
@@ -73,7 +90,10 @@ class FakeHost:
         return subprocess.CompletedProcess(command, code, out)
 
     def probe(self, chain_name: str, target: str) -> int:
-        allowed = ("1.1.1.1:443", "homelab-wall-peer:8080")
+        allowed = {
+            "from_container": ("1.1.1.1:443", "homelab-wall-peer:8080"),
+            "from_tunnel": ("198.41.192.7:7844",),
+        }.get(chain_name, ())
         if target in self.reached or target in allowed:
             return 0
         if chain_name != self.silent:
@@ -100,6 +120,8 @@ def test_a_wall_that_drops_every_private_route_passes(capsys: pytest.CaptureFixt
     assert "PASS container to 192.168.1.1:80: dropped by the wall" in out
     assert "PASS container to 203.0.113.9:443: dropped by the wall" in out
     assert f"PASS LAN route to {TAILNET}:8123: dropped by the wall" in out
+    assert "PASS tunnel's way out to the internet: dropped by the wall" in out
+    assert "PASS tunnel's way out to its edge: reached" in out
     assert "0.0.0.0:80" not in out
     assert out.endswith("WALL TEST PASSED\n")
     assert fake.cleaned_up_first_and_last()
@@ -139,3 +161,10 @@ def test_drops_sums_every_counter_in_the_chain() -> None:
 
 def test_a_missing_program_fails_like_a_shell() -> None:
     assert wall.run_command(["/nonexistent/nc"], quiet=True).returncode == 127
+
+
+def test_no_tunnel_network_to_test_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = FakeHost()
+    fake.no_tunnel = True
+    assert wall.main(fake.host()) == 1
+    assert "FAIL no tunnel-out network to test cloudflared's way out on" in capsys.readouterr().out
