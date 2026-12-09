@@ -2,8 +2,9 @@
 
 import re
 from pathlib import Path
+from typing import Any
 
-from conftest import dockerfile, services, tracked
+from conftest import dockerfile, services, stacks, tracked
 from stacks.deploy import deploy
 from stacks.observability.probes import ADDRESS
 
@@ -123,6 +124,41 @@ def test_services_have_a_healthcheck_unless_listed() -> None:
             assert not has, f"{name} has a healthcheck now: drop it from NO_HEALTHCHECK"
         else:
             assert has, f"{name}: a healthcheck, or say why not in NO_HEALTHCHECK"
+
+
+# Who shares a network with cloudflared, which strangers' requests reach, and why: whoever takes it
+# over reaches these first.
+TUNNEL = "tunnel/cloudflared"
+TUNNEL_PEERS = {
+    "deploy/doorbell": "tunnel: deploy.colincheung.dev/ring",
+    "flight-tracker/backend": "tunnel: api.colincheung.dev",
+    "observability/gateway": "observability-read: observe.colincheung.dev, for the on-call agent",
+    "observability/alloy": "observability-tunnel-metrics: its metrics scrape",
+    "tunnel/cloudflare": "tunnel_default: its stack's default network",
+}
+
+
+def joined_networks(stack: Path, spec: dict[str, Any], service: dict[str, Any]) -> set[str]:
+    """The Docker names of the networks a service joins, as Compose names them."""
+    declared = spec.get("networks") or {}
+    keys = service.get("networks") or ["default"]
+    names: set[str] = set()
+    for key in keys:
+        network = declared.get(key) or {}
+        default = key if network.get("external") else f"{stack.name}_{key}"
+        names.add(str(network.get("name", default)))
+    return names
+
+
+def test_only_listed_services_share_a_network_with_the_tunnel() -> None:
+    joined = {
+        f"{stack.name}/{name}": joined_networks(stack, spec, service)
+        for stack, spec in stacks().items()
+        for name, service in spec["services"].items()
+    }
+    tunnel = joined.pop(TUNNEL)
+    peers = {name for name, networks in joined.items() if networks & tunnel}
+    assert peers == TUNNEL_PEERS.keys(), "list each new peer in TUNNEL_PEERS with its reason"
 
 
 def test_a_start_first_service_can_run_twice_and_says_when_it_is_ready() -> None:

@@ -95,6 +95,11 @@
     {
       "groupName": "caddy",
       "matchPackageNames": ["caddy", "caddyserver/caddy"]
+    },
+    {
+      "description": "Strangers' requests reach it, and Cloudflare's security fixes ship as plain releases that the vulnerability alerts never see, so the 3-day wait would hold a fix back. Cloudflare alone publishes it.",
+      "matchPackageNames": ["cloudflare/cloudflared"],
+      "minimumReleaseAge": "0 days"
     }
   ],
   "customManagers": [

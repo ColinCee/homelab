@@ -421,6 +421,7 @@ services:
       docker-api: {}
       ingest: {}
       otlp: {}
+      tunnel-metrics: {}
       # A fixed address for the host's programs (ci-runner/run-times/ci_times.py), which have no Docker DNS. They could already
       # write to Prometheus (host-writes), so this lets them do nothing new.
       host-otlp:
@@ -696,6 +697,14 @@ networks:
     ipam:
       config:
         - subnet: 10.201.0.8/29
+  # Alloy's scrape of cloudflared, which strangers' requests reach, so it shares no network with the other services.
+  # Fixed, as cloudflared serves its metrics on its address here alone.
+  tunnel-metrics:
+    name: observability-tunnel-metrics
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.201.0.16/29
 
 # Files the deploy writes from secrets.sops.yaml (docs/secrets.md).
 secrets:
