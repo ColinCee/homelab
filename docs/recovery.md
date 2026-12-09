@@ -65,3 +65,6 @@ docker compose --env-file stacks/observability/settings.env -f stacks/observabil
 
 Run `beelink/security/security-audit.sh` on the host, read-only so it keeps the evidence, and compare with the expected results
 in the private notes.
+
+If cloudflared (`tunnel-called-out`): stop it, refresh the `beelink` tunnel's token in Cloudflare, store it as
+`cf_tunnel_token` ([secrets](secrets.md)), and rotate what crossed it: the `agents` password and on-call Access token.

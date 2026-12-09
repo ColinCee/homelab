@@ -4,7 +4,8 @@
 A throwaway container on its own Docker network must be stopped by the wall on the ports
 Docker publishes on the Tailscale address, the router, the tailnet and the public address,
 yet reach the internet and its network peer, and a container on the default bridge must
-still resolve names. A stand-in LAN machine (a network namespace routing the Tailscale
+still resolve names. A container on cloudflared's way out (tunnel-out) must reach the tunnel
+edge alone, so the test posts "tunnel-called-out" once. A stand-in LAN machine (a network namespace routing the Tailscale
 address through Beelink) must be stopped on the published ports. "Stopped" means the
 wall's drop counter rose, so a closed port or a broken probe cannot pass.
 """
@@ -29,6 +30,8 @@ IMAGE = "busybox:1.37"
 NET = "homelab-wall-test"
 NS = "homelab-wall-lan"
 PEER = "homelab-wall-peer"
+TUNNEL_OUT = "tunnel-out"
+TUNNEL_EDGE = "198.41.192.7:7844"
 VETH = "homelab-wall0"
 IPV4 = re.compile(r"([0-9]{1,3}\.){3}[0-9]{1,3}")
 
@@ -100,9 +103,9 @@ class Wall:
         else:
             self.failed(f"{name}: not reached")
 
-    def from_container(self, target: str) -> bool:
+    def from_container(self, target: str, network: str = NET) -> bool:
         address, _, port = target.rpartition(":")
-        nc = ["docker", "run", "--rm", "--network", NET, IMAGE, "nc", "-w", "3", address, port]
+        nc = ["docker", "run", "--rm", "--network", network, IMAGE, "nc", "-w", "3", address, port]
         return self.host.run(nc, quiet=True).returncode == 0
 
     def from_lan(self, target: str) -> bool:
@@ -181,6 +184,18 @@ def wall_test(host: Host) -> int:
         "default-bridge container resolves names",
         lambda: wall.shown("docker", "run", "--rm", IMAGE, "nslookup", "example.com"),
     )
+
+    if run(["docker", "network", "inspect", TUNNEL_OUT], quiet=True).returncode != 0:
+        wall.failed(f"no {TUNNEL_OUT} network to test cloudflared's way out on")
+    else:
+        wall.stopped(
+            "tunnel's way out to the internet",
+            "from_tunnel",
+            lambda: wall.from_container("1.1.1.1:443", TUNNEL_OUT),
+        )
+        wall.reaches(
+            "tunnel's way out to its edge", lambda: wall.from_container(TUNNEL_EDGE, TUNNEL_OUT)
+        )
 
     # Beelink sees the veth as it sees enp1s0: not Docker's, a VM's or the tailnet's interface.
     for command in (

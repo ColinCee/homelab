@@ -13,7 +13,8 @@ services:
     pids_limit: 256
     # Its metrics, which also serve its config and debug pages, only to Alloy: on that network's address alone, not
     # to the services it publishes.
-    command: ["tunnel", "--metrics", "10.201.0.18:2000", "run"]
+    # IPv4 alone, as its way out only allows the edge's IPv4 ranges.
+    command: ["tunnel", "--metrics", "10.201.0.18:2000", "--edge-ip-version", "4", "run"]
     environment:
       TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
       TUNNEL_LOG_OUTPUT: json
@@ -21,10 +22,10 @@ services:
       - tunnel_token
     labels:
       homelab.config-hash: ${CONFIG_HASH_CLOUDFLARED:-}
-    # default: its way out to Cloudflare; tunnel: the services it publishes; observability-read: the gateway, for the
-    # on-call agent; observability-tunnel-metrics: Alloy alone, for its metrics.
+    # out: its way out, to DNS and the tunnel edge alone; tunnel: the services it publishes; observability-read: the
+    # gateway, for the on-call agent; observability-tunnel-metrics: Alloy alone, for its metrics.
     networks:
-      default: {}
+      out: {}
       tunnel: {}
       observability-read: {}
       observability-tunnel-metrics:
@@ -87,6 +88,12 @@ networks:
   tunnel:
     name: tunnel
     internal: true
+  # cloudflared's alone: the wall (ci-runner/net/homelab-ci.nft, from_tunnel) knows it by this subnet.
+  out:
+    name: tunnel-out
+    ipam:
+      config:
+        - subnet: 10.201.0.24/29
   # Owned by the observability stack; deploy it first on a fresh host.
   observability-read:
     external: true

@@ -63,6 +63,7 @@ AT_ONCE = {
     "tailscale-device-added": SECURITY,
     "ssh-login-elsewhere": SECURITY,
     "way-in-added": SECURITY,
+    "tunnel-called-out": SECURITY,
 } | {s.alert: QUERY_WAITS for s in slos.catalogue()[0] if not s.fresh}
 
 
