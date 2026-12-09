@@ -415,12 +415,14 @@ services:
         condition: service_started
       docker-socket-proxy:
         condition: service_healthy
-    # Every network internal: the only writer to the stores (ingest), the Docker API, and programs' traces on
-    # observability-otlp and the host's on host-otlp, neither of which reaches a store.
+    # Every network internal: the only writer to the stores (ingest), the Docker API, programs' traces on
+    # observability-otlp and the host's on host-otlp, neither of which reaches a store, and cloudflared's metrics on
+    # tunnel-metrics, where cloudflared reaches its listeners too.
     networks:
       docker-api: {}
       ingest: {}
       otlp: {}
+      tunnel-metrics: {}
       # A fixed address for the host's programs (ci-runner/run-times/ci_times.py), which have no Docker DNS. They could already
       # write to Prometheus (host-writes), so this lets them do nothing new.
       host-otlp:
@@ -696,6 +698,16 @@ networks:
     ipam:
       config:
         - subnet: 10.201.0.8/29
+  # Alloy's scrape of cloudflared, which strangers' requests reach, so it shares no network with the other services.
+  # Fixed, as cloudflared serves its metrics on its address here alone (10.201.0.18, so it can never start first);
+  # others take addresses from ip_range, so none takes that one first.
+  tunnel-metrics:
+    name: observability-tunnel-metrics
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.201.0.16/29
+          ip_range: 10.201.0.20/30
 
 # Files the deploy writes from secrets.sops.yaml (docs/secrets.md).
 secrets:

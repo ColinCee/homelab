@@ -9,8 +9,11 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    # Its metrics for the observability stack's Alloy, which reaches it on observability-otlp.
-    command: ["tunnel", "--metrics", "0.0.0.0:2000", "run"]
+    # Go dies when it cannot start a thread, so room above its few dozen.
+    pids_limit: 256
+    # Its metrics, which also serve its config and debug pages, only to Alloy: on that network's address alone, not
+    # to the services it publishes.
+    command: ["tunnel", "--metrics", "10.201.0.18:2000", "run"]
     environment:
       TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
       TUNNEL_LOG_OUTPUT: json
@@ -19,12 +22,13 @@ services:
     labels:
       homelab.config-hash: ${CONFIG_HASH_CLOUDFLARED:-}
     # default: its way out to Cloudflare; tunnel: the services it publishes; observability-read: the gateway, for the
-    # on-call agent.
+    # on-call agent; observability-tunnel-metrics: Alloy alone, for its metrics.
     networks:
-      - default
-      - tunnel
-      - observability-otlp
-      - observability-read
+      default: {}
+      tunnel: {}
+      observability-read: {}
+      observability-tunnel-metrics:
+        ipv4_address: 10.201.0.18
 
   cloudflare:
     build:
@@ -84,9 +88,9 @@ networks:
     name: tunnel
     internal: true
   # Owned by the observability stack; deploy it first on a fresh host.
-  observability-otlp:
-    external: true
   observability-read:
+    external: true
+  observability-tunnel-metrics:
     external: true
 
 volumes:
