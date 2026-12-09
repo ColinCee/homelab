@@ -1,0 +1,87 @@
+"""Counts the connectors running the Beelink's tunnel each minute and writes the count where Alloy's
+textfile collector reads it (/var/lib/homelab-metrics), for intrusion.yml's tunnel-connector-added.
+The Beelink runs one; another is someone running the tunnel's token elsewhere, who would answer for
+its public names. Its token only reads tunnels, so this finds the account and tunnel rather than
+naming them."""
+
+from __future__ import annotations
+
+import logging
+import time
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+import telemetry
+
+API = "https://api.cloudflare.com/client/v4"
+TUNNEL = "beelink"
+OUT = Path("/metrics/tunnel-connectors.prom")
+EVERY_S = 60
+# A blip at Cloudflare is a warning; still failing 10 minutes on, an error.
+ERROR_AFTER_S = 600
+log = logging.getLogger("connectors")
+
+
+def get(path: str, token: str) -> Any:  # noqa: ANN401 - Cloudflare's JSON, read as its API documents it
+    answer = telemetry.http_json(
+        API + path, headers={"Authorization": f"Bearer {token}"}, timeout=20, tries=2
+    )
+    return answer["result"]
+
+
+def connections_path(token: str) -> str:
+    """The tunnel's connections, in the one account the token reaches."""
+    [account] = get("/accounts", token)
+    query = urllib.parse.urlencode({"name": TUNNEL, "is_deleted": "false"})
+    [tunnel] = get(f"/accounts/{account['id']}/cfd_tunnel?{query}", token)
+    return f"/accounts/{account['id']}/cfd_tunnel/{tunnel['id']}/connections"
+
+
+def connected(clients: list[dict[str, Any]]) -> int:
+    """Connectors with a live connection: one left waiting to reconnect after a restart is gone."""
+    return sum(
+        any(not conn.get("is_pending_reconnect") for conn in client.get("conns") or [])
+        for client in clients
+    )
+
+
+def render(count: int, now: float) -> str:
+    return (
+        "# HELP homelab_tunnel_connectors Connectors running the Beelink's tunnel, as Cloudflare"
+        " counts them.\n"
+        "# TYPE homelab_tunnel_connectors gauge\n"
+        f"homelab_tunnel_connectors {count}\n"
+        "# HELP homelab_tunnel_connectors_timestamp_seconds When they were last counted.\n"
+        "# TYPE homelab_tunnel_connectors_timestamp_seconds gauge\n"
+        f"homelab_tunnel_connectors_timestamp_seconds {now:.0f}\n"
+    )
+
+
+def count_once(token: str, path: str | None, failures: telemetry.Failures) -> str | None:
+    """Writes the count and returns the connections path for the next minute; None to find it
+    again after a failure, in case the tunnel was made anew."""
+    try:
+        path = path or connections_path(token)
+        count = connected(get(path, token))
+    except (OSError, KeyError, TypeError, ValueError) as e:
+        log.log(failures.level(e), "cannot count", extra={"error": str(e)})
+        return None
+    failures.ok()
+    telemetry.replace_file(OUT, render(count, time.time()))
+    return path
+
+
+def main() -> None:
+    token = telemetry.secret("cloudflare_tunnel_read_token")
+    failures = telemetry.Failures(ERROR_AFTER_S)
+    path = None
+    while True:
+        started = time.time()
+        path = count_once(token, path, failures)
+        time.sleep(max(1.0, EVERY_S - (time.time() - started)))
+
+
+if __name__ == "__main__":
+    telemetry.start()
+    main()

@@ -68,6 +68,27 @@ groups:
             then `docker compose up -d` in /home/colin/code/homelab/stacks/observability.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
+      - alert: tunnel-connectors-stopped
+        expr: |
+          (
+            round((time() - max(last_over_time(node_textfile_mtime_seconds{file=~".*/tunnel-connectors.prom"}[30m]))) / 60)
+          ) > 11.1
+          or on() max(absent_over_time(node_textfile_mtime_seconds{file=~".*/tunnel-connectors.prom"}[30m])) * -1
+        for: 5m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: Tunnel connector count stopped
+          measure: Last update
+          unit: ' min ago'
+          harm: A second connector running the tunnel's token, someone else answering for its public names,
+            would go unseen.
+          action: 'Check `docker logs --tail 50 tunnel-connectors-1` on the Beelink: a 403 is the token,
+            which `cloudflare_tunnel_read_token` holds (docs/secrets.md); otherwise `docker compose up
+            -d` in /home/colin/code/homelab/stacks/tunnel.'
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'
       - alert: shipped-chart-stale
         expr: |
           (

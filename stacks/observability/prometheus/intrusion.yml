@@ -117,3 +117,24 @@ groups:
             for a cloudflared advisory.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
+      # Cloudflare's count of connectors running the tunnel (stacks/tunnel/connectors.py). The Beelink runs one, and a
+      # restart overlaps the old and new for moments, so a second that stays is someone else running its token.
+      - alert: tunnel-connector-added
+        expr: |
+          max(homelab_tunnel_connectors) > 1
+        for: 10m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: 'Another connector runs the tunnel'
+          measure: 'Connectors'
+          unit: ''
+          harm: >-
+            Someone running the tunnel's token gets a share of the requests to api., deploy. and observe.colincheung.dev,
+            and with them whatever those carry, such as the gateway login.
+          action: >-
+            Open the beelink tunnel's connectors in Cloudflare's Zero Trust dashboard (Networks, Tunnels). One whose
+            origin address is not the home connection is not yours: follow "Suspected compromise" in docs/recovery.md.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'

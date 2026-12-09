@@ -18,6 +18,7 @@ Values live only in [`secrets.sops.yaml`](../secrets.sops.yaml), encrypted to th
 | `alertmanager_web_config` | observability | Its hash (`make_login.py`) |
 | `cf_tunnel_token` | tunnel | Runs the Cloudflare Tunnel |
 | `cloudflare_api_token` | tunnel | Changes the zone's settings, rules, DNS, routes and Access |
+| `cloudflare_tunnel_read_token` | tunnel | Reads tunnels, to count the Beelink tunnel's connectors |
 | `github_webhook_secret` | deploy | Signs GitHub's rings of the doorbell |
 | `grafana_admin_password` | observability | Grafana's admin |
 | `grafana_secret_key` | observability | Grafana's signing key |
