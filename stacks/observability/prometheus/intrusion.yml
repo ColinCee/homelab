@@ -98,7 +98,7 @@ groups:
       # from_tunnel), and logs it; cloudflared itself never does, so one try is code that should not be there.
       - alert: tunnel-called-out
         expr: |
-          max by (to) (round((time() - homelab_tunnel_call_out_timestamp_seconds) / 60)) < 10
+          min(round((time() - homelab_tunnel_call_out_timestamp_seconds) / 60)) < 10
         for: 0m
         keep_firing_for: 10m
         labels:
@@ -112,8 +112,8 @@ groups:
             Cloudflare's tunnel edge may be someone else's code in it, fetching more or sending the token out.
           action: >-
             Read `journalctl -k -g homelab-tunnel-out-drop --since -1h` and `docker logs --since 1h
-            tunnel-cloudflared-1` on the Beelink. If cloudflared's own release notes do not explain it, run `docker stop
-            tunnel-cloudflared-1`, refresh the tunnel's token in the Cloudflare dashboard (docs/recovery.md) and look
+            tunnel-cloudflared-1` on the Beelink; a try at 1.1.1.1:443 just after you ran test_wall.py is the test.
+            If cloudflared's release notes do not explain it, follow "Suspected compromise" in docs/recovery.md and look
             for a cloudflared advisory.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'

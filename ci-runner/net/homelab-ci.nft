@@ -109,13 +109,26 @@ table inet homelab_wall {
     type ipv4_addr
   }
 
-  # Cloudflare's tunnel edge, region1 and region2.v2.argotunnel.com (Cloudflare's
-  # "tunnel with firewall" page). Written here, not looked up, so a forged DNS answer
-  # cannot widen it.
+  # Cloudflare's tunnel edge, region1 and region2.v2.argotunnel.com, as Cloudflare's
+  # "tunnel with firewall" page lists them. Written here, not looked up, so a forged DNS
+  # answer cannot widen it.
   set tunnel_edge4 {
     type ipv4_addr
+    elements = {
+      198.41.192.7, 198.41.192.27, 198.41.192.37, 198.41.192.47, 198.41.192.57,
+      198.41.192.67, 198.41.192.77, 198.41.192.107, 198.41.192.167, 198.41.192.227,
+      198.41.200.13, 198.41.200.23, 198.41.200.33, 198.41.200.43, 198.41.200.53,
+      198.41.200.63, 198.41.200.73, 198.41.200.113, 198.41.200.193, 198.41.200.233
+    }
+  }
+
+  # api.cloudflare.com, which cloudflared's start-up check dials and needs only for
+  # updates, off in its image. Refused at once (forward), so the check takes no
+  # time and posts nothing.
+  set cloudflare_api4 {
+    type ipv4_addr
     flags interval
-    elements = { 198.41.192.0/24, 198.41.200.0/24 }
+    elements = { 104.19.192.0/23 }
   }
 
   # Before Docker's DNAT (priority dstnat), so this sees the address the container
@@ -127,23 +140,26 @@ table inet homelab_wall {
 
   chain from_container {
     fib daddr type local counter drop
+    # cloudflared's way out (stacks/tunnel/compose.yaml, out), by its bridge: code in it
+    # can choose its source address, not the bridge its one route leaves by.
+    iifname "br-tunnel-out" jump from_tunnel
     # Other containers. Bridged traffic passes here too (br_netfilter).
     fib daddr oifname { "docker*", "br-*" } return
     # The CI VMs, which homelab_ci drops and test_network.py counts there.
     fib daddr oifname "fc-tap*" return
-    # cloudflared's way out, tunnel-out (stacks/tunnel/compose.yaml).
-    ip saddr 10.201.0.24/29 jump from_tunnel
     ip daddr @resolvers meta l4proto { tcp, udp } th dport 53 return
     ip daddr @private4 counter drop
     ip daddr @wan4 counter drop
   }
 
   # Strangers' requests reach cloudflared, so code run in it may only resolve names and
-  # reach the tunnel edge: nothing to fetch a second stage from or send the token to. A
-  # drop is logged for security_facts.py, which posts "tunnel-called-out".
+  # reach the tunnel edge: no server of its own to fetch from or send the token to, though
+  # it could still open a tunnel of its own to the edge, or send slowly over DNS. A drop is
+  # logged for security_facts.py, which posts "tunnel-called-out".
   chain from_tunnel {
     ip daddr @resolvers meta l4proto { tcp, udp } th dport 53 return
     ip daddr @tunnel_edge4 meta l4proto { tcp, udp } th dport 7844 return
+    ip daddr @cloudflare_api4 tcp dport 443 return
     limit rate 6/minute log prefix "homelab-tunnel-out-drop "
     counter drop
   }
@@ -153,6 +169,8 @@ table inet homelab_wall {
   # Tailscale address would otherwise reach those ports through Docker's DNAT.
   chain forward {
     type filter hook forward priority filter; policy accept;
+    # Prerouting cannot refuse, only drop: cloudflared's check would wait out its timeout.
+    iifname "br-tunnel-out" ip daddr @cloudflare_api4 tcp dport 443 reject with tcp reset
     ct state != { established, related } iifname != { "docker*", "br-*", "fc-tap*", "tailscale0" } counter drop
   }
 }

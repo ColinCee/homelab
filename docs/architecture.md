@@ -45,8 +45,9 @@ sections; hand steps after a failure are in [recovery](recovery.md).
 - **Cloudflare**'s setup is [code](../stacks/tunnel/cloudflare.py), applied hourly; dashboard edits revert, except
   mail forwarding's ([ADR 0003](adr/0003-cloudflare-config.md)); `mise run cloudflare:preview` previews a change.
 - Docker's bridge containers and the CI VMs reach the internet, not the host, LAN or tailnet: two nftables tables in
-  [`homelab-ci.nft`](../ci-runner/net/homelab-ci.nft); cloudflared reaches only DNS and the tunnel edge. Home
-  Assistant, the probes and `internal-names` use host networking.
+  [`homelab-ci.nft`](../ci-runner/net/homelab-ci.nft); outside the Beelink, cloudflared reaches only DNS and the
+  tunnel edge. Services that need the host, such as Home Assistant, the probes and `internal-names`, use host
+  networking.
 
 ## CI runner
 

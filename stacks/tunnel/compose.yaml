@@ -88,12 +88,11 @@ networks:
   tunnel:
     name: tunnel
     internal: true
-  # cloudflared's alone: the wall (ci-runner/net/homelab-ci.nft, from_tunnel) knows it by this subnet.
+  # cloudflared's alone: the wall (ci-runner/net/homelab-ci.nft, from_tunnel) knows it by its bridge's name.
   out:
     name: tunnel-out
-    ipam:
-      config:
-        - subnet: 10.201.0.24/29
+    driver_opts:
+      com.docker.network.bridge.name: br-tunnel-out
   # Owned by the observability stack; deploy it first on a fresh host.
   observability-read:
     external: true
