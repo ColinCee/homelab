@@ -5,9 +5,10 @@ A throwaway container on its own Docker network must be stopped by the wall on t
 Docker publishes on the Tailscale address, the router, the tailnet and the public address,
 yet reach the internet and its network peer, and a container on the default bridge must
 still resolve names. A container on cloudflared's way out (tunnel-out) must reach the tunnel
-edge alone, so the test posts "tunnel-called-out" once. A stand-in LAN machine (a network namespace routing the Tailscale
-address through Beelink) must be stopped on the published ports. "Stopped" means the
-wall's drop counter rose, so a closed port or a broken probe cannot pass.
+edge alone, so the test posts "tunnel-called-out" once. A stand-in LAN machine (a network
+namespace routing the Tailscale address through Beelink) must be stopped on the published
+ports. "Stopped" means the wall's drop counter rose, so a closed port or a broken probe cannot
+pass.
 """
 
 from __future__ import annotations
