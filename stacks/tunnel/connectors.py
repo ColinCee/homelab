@@ -38,12 +38,14 @@ def connections_path(token: str) -> str:
     return f"/accounts/{account['id']}/cfd_tunnel/{tunnel['id']}/connections"
 
 
-def connected(clients: list[dict[str, Any]]) -> int:
-    """Connectors with a live connection: one left waiting to reconnect after a restart is gone."""
-    return sum(
-        any(not conn.get("is_pending_reconnect") for conn in client.get("conns") or [])
+def live(clients: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Connectors with a live connection: one left waiting to reconnect after a restart is gone. A
+    connection without the field counts as live, so its dropping alerts rather than hides one."""
+    return [
+        client
         for client in clients
-    )
+        if any(not conn.get("is_pending_reconnect") for conn in client.get("conns") or [])
+    ]
 
 
 def render(count: int, now: float) -> str:
@@ -63,12 +65,25 @@ def count_once(token: str, path: str | None, failures: telemetry.Failures) -> st
     again after a failure, in case the tunnel was made anew."""
     try:
         path = path or connections_path(token)
-        count = connected(get(path, token))
+        running = live(get(path, token))
     except (OSError, KeyError, TypeError, ValueError) as e:
         log.log(failures.level(e), "cannot count", extra={"error": str(e)})
         return None
     failures.ok()
-    telemetry.replace_file(OUT, render(count, time.time()))
+    if len(running) > 1:
+        # For tunnel-connector-added's action: which is not the Beelink.
+        for client in running:
+            conn = (client.get("conns") or [{}])[0]
+            log.warning(
+                "connector",
+                extra={
+                    "id": client.get("id"),
+                    "version": client.get("version"),
+                    "origin_ip": conn.get("origin_ip"),
+                    "colo": conn.get("colo_name"),
+                },
+            )
+    telemetry.replace_file(OUT, render(len(running), time.time()))
     return path
 
 

@@ -64,6 +64,7 @@ AT_ONCE = {
     "ssh-login-elsewhere": SECURITY,
     "way-in-added": SECURITY,
     "tunnel-called-out": SECURITY,
+    "tunnel-connector-added": SECURITY,
 } | {s.alert: QUERY_WAITS for s in slos.catalogue()[0] if not s.fresh}
 
 

@@ -52,9 +52,20 @@ def test_a_connector_left_waiting_to_reconnect_is_not_counted(
     assert "homelab_tunnel_connectors 1\n" in out.read_text()
 
 
-def test_a_second_live_connector_is_counted(out: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    run(Cloudflare([LIVE, {**LIVE, "id": "c"}]), monkeypatch)
+def test_a_second_live_connector_is_counted_and_each_logged(
+    out: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    other = {"id": "c", "conns": [{"origin_ip": "203.0.113.4", "colo_name": "ams01"}]}
+    run(Cloudflare([LIVE, other]), monkeypatch)
     assert "homelab_tunnel_connectors 2\n" in out.read_text()
+    assert [getattr(r, "origin_ip", None) for r in caplog.records] == [None, "203.0.113.4"]
+
+
+def test_one_connector_logs_nothing(
+    out: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    run(Cloudflare([LIVE]), monkeypatch)
+    assert not caplog.records
 
 
 def test_the_tunnel_is_found_once_then_only_its_connections_are_asked(
