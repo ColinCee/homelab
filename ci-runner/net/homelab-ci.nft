@@ -122,13 +122,14 @@ table inet homelab_wall {
     }
   }
 
-  # api.cloudflare.com, which cloudflared's start-up check dials and needs only for
-  # updates, off in its image. Refused at once (forward), so the check takes no
-  # time and posts nothing.
-  set cloudflare_api4 {
+  # api.cloudflare.com, which cloudflared's start-up check dials, and
+  # update.argotunnel.com, where it asks for a newer version each day even with updates
+  # off in its image (cmd/cloudflared/updater). Neither is needed; both are refused at
+  # once (forward), so neither waits nor posts.
+  set cloudflared_checks4 {
     type ipv4_addr
     flags interval
-    elements = { 104.19.192.0/23 }
+    elements = { 104.18.24.129, 104.18.25.129, 104.19.192.0/23 }
   }
 
   # Before Docker's DNAT (priority dstnat), so this sees the address the container
@@ -159,7 +160,7 @@ table inet homelab_wall {
   chain from_tunnel {
     ip daddr @resolvers meta l4proto { tcp, udp } th dport 53 return
     ip daddr @tunnel_edge4 meta l4proto { tcp, udp } th dport 7844 return
-    ip daddr @cloudflare_api4 tcp dport 443 return
+    ip daddr @cloudflared_checks4 tcp dport 443 return
     limit rate 6/minute log prefix "homelab-tunnel-out-drop "
     counter drop
   }
@@ -170,7 +171,7 @@ table inet homelab_wall {
   chain forward {
     type filter hook forward priority filter; policy accept;
     # Prerouting cannot refuse, only drop: cloudflared's check would wait out its timeout.
-    iifname "br-tunnel-out" ip daddr @cloudflare_api4 tcp dport 443 reject with tcp reset
+    iifname "br-tunnel-out" ip daddr @cloudflared_checks4 tcp dport 443 reject with tcp reset
     ct state != { established, related } iifname != { "docker*", "br-*", "fc-tap*", "tailscale0" } counter drop
   }
 }
