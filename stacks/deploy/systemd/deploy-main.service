@@ -7,5 +7,6 @@ StartLimitIntervalSec=0
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I %h/code/homelab/stacks/deploy/deploy_main.py
-# Above a full deploy of every stack, so a hung build cannot hold every later ring.
-TimeoutStartSec=30min
+# Above deploy_main.py's wait for a package upgrade plus a full deploy of every stack, so a hung build
+# cannot hold every later ring.
+TimeoutStartSec=50min
