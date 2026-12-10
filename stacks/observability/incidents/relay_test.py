@@ -37,6 +37,10 @@ class FakeDiscord:
     def __call__(self, method: str, path: str, body: dict[str, Any] | None) -> Any:  # noqa: ANN401
         self.calls.append((method, path, body))
         if method == "GET" and "/messages" in path:
+            if any(path.startswith(f"/channels/{t}/") for t in self.deleted):
+                raise urllib.error.HTTPError(
+                    path, 404, "Unknown Channel", email.message.Message(), None
+                )
             if self.fail_read:
                 raise OSError("discord down")
             return self.messages
@@ -147,6 +151,30 @@ def test_its_end_clears_the_same_post_and_a_quick_return_reopens_it(parts: Parts
     r.handle(alert())
     assert discord.threads == 1 and len(fire.texts) == 1
     assert discord.said("thread-1")[-1].endswith("Firing again.")
+
+
+def test_a_return_runs_once_per_verdict_and_never_while_colin_has_a_step(parts: Parts) -> None:
+    r, discord, fire = parts
+    r.handle(alert())
+    discord.messages = said_by(RESOLVED.format("nothing"))
+    r.handle(alert("resolved"))
+    r.handle(alert())
+    r.handle(alert("resolved"))
+    r.handle(alert())
+    assert len(fire.texts) == 2, "a flap after the verdict ran again"
+    discord.messages = said_by(RESOLVED.format("merge #13"))
+    r.handle(alert("resolved"))
+    r.handle(alert())
+    assert len(fire.texts) == 2, "a known cause waiting on Colin ran again"
+
+
+def test_a_deleted_post_returns_as_a_new_one(parts: Parts) -> None:
+    r, discord, fire = parts
+    r.handle(alert())
+    r.handle(alert("resolved"))
+    discord.deleted.add("thread-1")
+    assert r.handle(alert()) == 200
+    assert discord.threads == 2 and len(fire.texts) == 2
 
 
 def test_a_post_that_cannot_be_read_is_asked_about_again(parts: Parts) -> None:

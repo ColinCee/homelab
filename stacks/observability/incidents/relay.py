@@ -45,7 +45,8 @@ FIRE = "https://api.anthropic.com/v1/claude_code/routines/{routine}/fire"
 # A Beelink outage fires about ten alerts at once; past this, posts still open without the agent.
 RUNS_PER_DAY = 12
 # A return this soon after clearing reopens the same post, with no new run, so a flapping alert
-# takes one post and one run; after a verdict its cause is known, so a return starts a new run.
+# takes one post and one run; after a verdict that left Colin nothing to do, its cause was settled,
+# so a return may be another and starts a run.
 REOPEN_WITHIN = timedelta(days=1)
 # A firing alert repeats at least daily (alertmanager.yml, repeat_interval); one unseen for longer
 # was held back by an inhibit rule, which never sends its end, so its post is forgotten.
@@ -278,8 +279,8 @@ class Relay:
         return True
 
     def _settled(self, post: dict[str, Any]) -> bool | None:
-        """Whether the post has a verdict since its alert last fired; None when it cannot be read,
-        so Alertmanager's retry asks again. A deleted post counts as settled."""
+        """Whether the post has a verdict since its alert last fired that left Colin no step; None
+        when it cannot be read, so Alertmanager's retry asks again. A deleted post counts."""
         thread = post["thread"]
         try:
             messages = self.discord(
@@ -293,7 +294,8 @@ class Relay:
         except FAILED as e:
             log.log(self.discord_failures.level(e), "cannot read a post", extra={"post": thread})
             return None
-        return _newest_verdict(messages, thread, post.get("since", "")) is not None
+        found = _newest_verdict(messages, thread, post.get("since", ""))
+        return found is not None and not found[1]
 
     def _start_agent(self, firing: list[dict[str, Any]], thread: str) -> str:
         runs = self.state["runs"]
