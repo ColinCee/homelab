@@ -46,6 +46,16 @@ slos:
       Check `docker ps -a --filter name=observability-probes` and `docker logs --tail 50 observability-probes-1`,
       then `docker compose up -d` in /home/colin/code/homelab/stacks/observability.
 
+  - alert: tunnel-connectors-stopped
+    level: now
+    title: Tunnel connector count stopped
+    file: tunnel-connectors.prom
+    every: 1m  # stacks/tunnel/connectors.py, in the cloudflare container
+    harm: A second connector running the tunnel's token, someone else answering for its public names, would go unseen.
+    action: >-
+      Check `docker logs --tail 50 tunnel-cloudflare-1` on the Beelink for "cannot count": a 403 is
+      `cloudflare_api_token` (docs/secrets.md); otherwise `docker compose up -d` in /home/colin/code/homelab/stacks/tunnel.
+
   - alert: shipped-chart-stale
     level: week
     title: Blog's Shipped chart stopped updating

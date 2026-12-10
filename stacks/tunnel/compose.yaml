@@ -59,7 +59,11 @@ services:
       - /tmp
     volumes:
       - ./cloudflare.py:/cloudflare.py:ro
+      # Imported by cloudflare.py: -I leaves the script's folder off the path.
+      - ./connectors.py:/usr/local/lib/python3.15/site-packages/connectors.py:ro
       - ../telemetry/telemetry.py:/usr/local/lib/python3.15/site-packages/telemetry.py:ro
+      # connectors.py's count, read by Alloy's textfile collector.
+      - /var/lib/homelab-metrics:/metrics
       - pulumi-state:/pulumi/state
     secrets:
       - cloudflare_api_token

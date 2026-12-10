@@ -117,3 +117,26 @@ groups:
             for a cloudflared advisory.
           dashboard: http://grafana.internal/d/home
           value: '{{ $value }}'
+      # Cloudflare's count of connectors running the tunnel (stacks/tunnel/connectors.py), each minute. The Beelink
+      # runs one; a restart's old connector waits to reconnect and is not counted, so a second in two counts of the last
+      # 15 minutes is someone else running its token, even in bursts. One that runs under a minute at a time is missed.
+      - alert: tunnel-connector-added
+        expr: |
+          max(count_over_time((homelab_tunnel_connectors > 1)[15m:1m])) >= 2
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          level: now
+        annotations:
+          title: 'Another connector runs the tunnel'
+          measure: 'Minutes with another connector, last 15'
+          unit: ''
+          harm: >-
+            Someone running the tunnel's token gets a share of the requests to api., deploy. and observe.colincheung.dev,
+            and with them whatever those carry, such as the gateway login.
+          action: >-
+            Read `docker logs --since 30m tunnel-cloudflare-1 | grep connector` on the Beelink: each "connector" line names one's origin
+            address and Cloudflare location. One whose address is not the home connection is not yours: follow
+            "Suspected compromise" in docs/recovery.md.
+          dashboard: http://grafana.internal/d/home
+          value: '{{ $value }}'

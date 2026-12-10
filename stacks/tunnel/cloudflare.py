@@ -8,10 +8,12 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+import connectors
 import pulumi
 import pulumi_cloudflare as cf
 import telemetry
@@ -394,6 +396,13 @@ def run(args: list[str]) -> None:
         preview()
     else:
         telemetry.start()
+        # Daemon: it ends with the apply loop; a count that stops posts tunnel-connectors-stopped.
+        threading.Thread(
+            target=connectors.watch,
+            args=(telemetry.secret("cloudflare_api_token"),),
+            name="connectors",
+            daemon=True,
+        ).start()
         main()
 
 
