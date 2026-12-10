@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import http.client
+import subprocess
 import threading
 from collections.abc import Iterator
 from http.server import ThreadingHTTPServer
@@ -105,6 +106,33 @@ def test_a_failed_deploy_says_behind_and_the_next_run_retries_from_the_same_comm
     lab.code = 0
     assert deploy_main.deploy_main(lab.host()) == 0
     assert lab.deploys == [(second, first), (second, first)]
+
+
+def test_a_fetch_failing_for_a_moment_still_deploys(lab: Lab) -> None:
+    second = lab.merge("second")
+    host = lab.host()
+    real_run = host.run
+    failures = deploy_main.FETCH_TRIES - 1
+
+    def run(command: list[str]) -> subprocess.CompletedProcess[str]:
+        nonlocal failures
+        if command[1] == "fetch" and failures:
+            failures -= 1
+            return subprocess.CompletedProcess(command, 128, "", "Could not resolve host")
+        return real_run(command)
+
+    host.run = run
+    assert deploy_main.deploy_main(host) == 0
+    assert lab.deploys == [(second, None)]
+
+
+def test_a_fetch_failing_every_try_stops_the_run(lab: Lab) -> None:
+    host = lab.host()
+    host.run = lambda command: subprocess.CompletedProcess(command, 128, "", "down")
+
+    with pytest.raises(RuntimeError):
+        deploy_main.deploy_main(host)
+    assert lab.deploys == []
 
 
 def test_a_force_pushed_main_is_refused(lab: Lab) -> None:

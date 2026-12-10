@@ -30,6 +30,9 @@ FETCH_EVERY_SECONDS = 10
 # Merges landing during a deploy are deployed in the same run: their ring arrives while this service
 # is still active, and systemd does not start it again for it.
 MAX_ROUNDS = 5
+# unattended-upgrades restarts the host's DNS and network for seconds; a fetch waits that out.
+FETCH_TRIES = 3
+FETCH_RETRY_SECONDS = 30
 log = logging.getLogger("deploy-main")
 
 Run = Callable[[list[str]], subprocess.CompletedProcess[str]]
@@ -62,7 +65,14 @@ class Host:
         wait = self.last_fetch + FETCH_EVERY_SECONDS - self.clock()
         if wait > 0:
             self.sleep(wait)
-        self.git("fetch", "--no-tags", "origin", "main")
+        for left in reversed(range(FETCH_TRIES)):
+            try:
+                self.git("fetch", "--no-tags", "origin", "main")
+                break
+            except RuntimeError:
+                if not left:
+                    raise
+                self.sleep(FETCH_RETRY_SECONDS)
         self.last_fetch = self.clock()
         return self.git("rev-parse", "origin/main")
 
