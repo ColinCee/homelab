@@ -108,30 +108,47 @@ def test_a_failed_deploy_says_behind_and_the_next_run_retries_from_the_same_comm
     assert lab.deploys == [(second, first), (second, first)]
 
 
-def test_a_fetch_failing_for_a_moment_still_deploys(lab: Lab) -> None:
-    second = lab.merge("second")
+class Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def upgrading_until(lab: Lab, done_at: float) -> deploy_main.Host:
+    """A host whose package upgrade runs until DONE_AT seconds, when the deploy may start."""
+    clock = Clock()
     host = lab.host()
+    host.clock, host.sleep = clock, clock.sleep
     real_run = host.run
-    failures = deploy_main.FETCH_TRIES - 1
 
     def run(command: list[str]) -> subprocess.CompletedProcess[str]:
-        nonlocal failures
-        if command[1] == "fetch" and failures:
-            failures -= 1
-            return subprocess.CompletedProcess(command, 128, "", "Could not resolve host")
+        if command[0] == "systemctl":
+            return subprocess.CompletedProcess(command, int(clock() >= done_at), "", "")
+        assert clock() >= done_at, f"{command} ran during the upgrade"
         return real_run(command)
 
     host.run = run
+    return host
+
+
+def test_a_run_during_a_package_upgrade_deploys_once_it_ends(lab: Lab) -> None:
+    second = lab.merge("second")
+    host = upgrading_until(lab, done_at=300)
+
     assert deploy_main.deploy_main(host) == 0
     assert lab.deploys == [(second, None)]
 
 
-def test_a_fetch_failing_every_try_stops_the_run(lab: Lab) -> None:
-    host = lab.host()
-    host.run = lambda command: subprocess.CompletedProcess(command, 128, "", "down")
+def test_a_package_upgrade_outlasting_the_wait_skips_the_run(lab: Lab) -> None:
+    lab.merge("second")
+    host = upgrading_until(lab, done_at=deploy_main.UPGRADE_WAIT_SECONDS * 2)
 
-    with pytest.raises(RuntimeError):
-        deploy_main.deploy_main(host)
+    assert deploy_main.deploy_main(host) == 0
     assert lab.deploys == []
 
 

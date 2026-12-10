@@ -30,9 +30,11 @@ FETCH_EVERY_SECONDS = 10
 # Merges landing during a deploy are deployed in the same run: their ring arrives while this service
 # is still active, and systemd does not start it again for it.
 MAX_ROUNDS = 5
-# unattended-upgrades restarts the host's DNS and network for seconds; a fetch waits that out.
-FETCH_TRIES = 3
-FETCH_RETRY_SECONDS = 30
+# The nightly unattended-upgrades run restarts Docker, the network and DNS
+# (beelink/auto-updates/52unattended-upgrades-local), failing any deploy step it overlaps.
+UPGRADE = "apt-daily-upgrade.service"
+UPGRADE_POLL_SECONDS = 10
+UPGRADE_WAIT_SECONDS = 20 * 60
 log = logging.getLogger("deploy-main")
 
 Run = Callable[[list[str]], subprocess.CompletedProcess[str]]
@@ -65,16 +67,21 @@ class Host:
         wait = self.last_fetch + FETCH_EVERY_SECONDS - self.clock()
         if wait > 0:
             self.sleep(wait)
-        for left in reversed(range(FETCH_TRIES)):
-            try:
-                self.git("fetch", "--no-tags", "origin", "main")
-                break
-            except RuntimeError:
-                if not left:
-                    raise
-                self.sleep(FETCH_RETRY_SECONDS)
+        self.git("fetch", "--no-tags", "origin", "main")
         self.last_fetch = self.clock()
         return self.git("rev-parse", "origin/main")
+
+    def upgrading(self) -> bool:
+        return self.run(["systemctl", "is-active", "--quiet", UPGRADE]).returncode == 0
+
+    def wait_for_upgrade(self) -> bool:
+        """False when the host is still upgrading after UPGRADE_WAIT_SECONDS."""
+        give_up = self.clock() + UPGRADE_WAIT_SECONDS
+        while self.upgrading():
+            if self.clock() >= give_up:
+                return False
+            self.sleep(UPGRADE_POLL_SECONDS)
+        return True
 
     def deployed(self) -> str | None:
         return self.marker.read_text().strip() or None if self.marker.is_file() else None
@@ -100,7 +107,12 @@ class Host:
 
 def deploy_main(host: Host) -> int:
     """Bring the checkout to main and deploy what changed, until main stops moving. 0 when main
-    is deployed; else the deploy's code, and the next ring or timer tick tries again."""
+    is deployed or the host is still upgrading; else the deploy's code. The next ring or timer
+    tick tries again."""
+    if not host.wait_for_upgrade():
+        # Nothing recorded: main-deploy-stopped says when this goes on.
+        log.warning("skipped: the host is still upgrading packages")
+        return 0
     target = host.fetch_main()
     for _ in range(MAX_ROUNDS):
         since = host.deployed()
