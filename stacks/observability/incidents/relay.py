@@ -45,7 +45,7 @@ FIRE = "https://api.anthropic.com/v1/claude_code/routines/{routine}/fire"
 # A Beelink outage fires about ten alerts at once; past this, posts still open without the agent.
 RUNS_PER_DAY = 12
 # A return this soon after clearing reopens the same post, with no new run, so a flapping alert
-# takes one post and one run.
+# takes one post and one run; after a verdict its cause is known, so a return starts a new run.
 REOPEN_WITHIN = timedelta(days=1)
 # A firing alert repeats at least daily (alertmanager.yml, repeat_interval); one unseen for longer
 # was held back by an inhibit rule, which never sends its end, so its post is forgotten.
@@ -196,7 +196,10 @@ class Relay:
         alert = firing[0]
         series = sorted(a["fingerprint"] for a in firing)
         post = self.state["posts"].get(rule)
-        if post and _now() - datetime.fromisoformat(post["cleared"]) < REOPEN_WITHIN:
+        recent = post and _now() - datetime.fromisoformat(post["cleared"]) < REOPEN_WITHIN
+        if recent and (settled := self._settled(post)) is None:
+            return False
+        if recent:
             marked = self._retag(post["thread"], "Firing", "Firing again.", _mentions(alert))
             if marked is False:
                 return False
@@ -204,6 +207,8 @@ class Relay:
                 now = _now().isoformat()
                 post.update(seen=now, since=now, cleared=None, series=series)
                 self._save()
+                if settled:
+                    self._say(post["thread"], self._start_agent(firing, post["thread"]))
                 return True
         try:
             thread = self.discord(
@@ -271,6 +276,24 @@ class Relay:
             )
             return False
         return True
+
+    def _settled(self, post: dict[str, Any]) -> bool | None:
+        """Whether the post has a verdict since its alert last fired; None when it cannot be read,
+        so Alertmanager's retry asks again. A deleted post counts as settled."""
+        thread = post["thread"]
+        try:
+            messages = self.discord(
+                "GET", f"/channels/{thread}/messages?limit={VERDICT_WITHIN}", None
+            )
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return True
+            log.log(self.discord_failures.level(e), "cannot read a post", extra={"post": thread})
+            return None
+        except FAILED as e:
+            log.log(self.discord_failures.level(e), "cannot read a post", extra={"post": thread})
+            return None
+        return _newest_verdict(messages, thread, post.get("since", "")) is not None
 
     def _start_agent(self, firing: list[dict[str, Any]], thread: str) -> str:
         runs = self.state["runs"]

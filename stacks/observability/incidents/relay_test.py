@@ -149,6 +149,17 @@ def test_its_end_clears_the_same_post_and_a_quick_return_reopens_it(parts: Parts
     assert discord.said("thread-1")[-1].endswith("Firing again.")
 
 
+def test_a_post_that_cannot_be_read_is_asked_about_again(parts: Parts) -> None:
+    r, discord, fire = parts
+    r.handle(alert())
+    r.handle(alert("resolved"))
+    discord.fail_read = True
+    assert r.handle(alert()) == 502
+    discord.fail_read = False
+    assert r.handle(alert()) == 200
+    assert discord.threads == 1 and len(fire.texts) == 1
+
+
 def test_a_return_a_day_after_clearing_is_a_new_incident(parts: Parts) -> None:
     r, discord, fire = parts
     r.handle(alert())
@@ -233,18 +244,18 @@ def test_an_unreadable_post_stays_open_and_still_clears(parts: Parts) -> None:
     assert r.state["posts"]["disk-filling"]["cleared"]
 
 
-def test_an_archived_post_reopens_when_its_alert_returns(parts: Parts) -> None:
+def test_a_settled_post_reopens_with_a_new_run_when_its_alert_returns(parts: Parts) -> None:
     r, discord, fire = parts
     r.handle(alert())
     discord.messages = said_by(RESOLVED.format("nothing"))
     r.handle(alert("resolved"))
     assert r.handle(alert()) == 200
-    assert discord.calls[-2] == (
-        "PATCH",
-        "/channels/thread-1",
-        {"archived": False, "applied_tags": ["t-firing"]},
-    )
-    assert discord.threads == 1 and len(fire.texts) == 1
+    unarchive = ("PATCH", "/channels/thread-1", {"archived": False, "applied_tags": ["t-firing"]})
+    assert discord.calls[-3] == unarchive
+    # Its cause was known, so a return may be another: 10 December 2026, the wall test's verdict
+    # held back the run for cloudflared's first update check.
+    assert discord.threads == 1 and len(fire.texts) == 2
+    assert discord.said("thread-1")[-1].startswith("[On-call agent]")
 
 
 def test_a_failed_clear_is_sent_again(parts: Parts) -> None:
