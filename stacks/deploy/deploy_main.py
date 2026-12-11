@@ -72,7 +72,9 @@ class Host:
         return self.git("rev-parse", "origin/main")
 
     def upgrading(self) -> bool:
-        return self.run(["systemctl", "is-active", "--quiet", UPGRADE]).returncode == 0
+        # A running oneshot unit is "activating", for which is-active exits non-zero as when idle.
+        state = self.run(["systemctl", "is-active", UPGRADE]).stdout.strip()
+        return state in {"active", "activating", "deactivating", "reloading"}
 
     def wait_for_upgrade(self) -> bool:
         """False when the host is still upgrading after UPGRADE_WAIT_SECONDS."""
