@@ -12,7 +12,7 @@ dependencies = []
 [dependency-groups]
 cloudflare = [
     "pulumi==3.279.0",
-    "pulumi-cloudflare==6.24.0",
+    "pulumi-cloudflare==6.25.0",
 ]
 dev = [
     "cryptography==50.0.2",
