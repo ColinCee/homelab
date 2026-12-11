@@ -26,6 +26,7 @@ class Lab:
         git(root, "clone", "-q", str(self.origin), str(self.checkout))
         self.marker = root / "last-deployed"
         self.metrics = root / "main-deploy.prom"
+        self.upgrade = "inactive"
         self.deploys: list[tuple[str, str | None]] = []
         self.code = 0
         self.on_deploy = lambda: None
@@ -37,6 +38,12 @@ class Lab:
         git(self.dev, "push", "-q", "origin", "HEAD:main")
         return git(self.dev, "rev-parse", "HEAD")
 
+    def run(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        if command[0] == "systemctl":
+            # A running oneshot unit is "activating", and is-active exits 3 for it as when inactive.
+            return subprocess.CompletedProcess(command, 3, f"{self.upgrade}\n", "")
+        return deploy_main.run_in(self.checkout)(command)
+
     def deploy(self, since: str | None) -> int:
         head = git(self.checkout, "rev-parse", "HEAD")
         self.deploys.append((head, since))
@@ -47,7 +54,7 @@ class Lab:
 
     def host(self) -> deploy_main.Host:
         return deploy_main.Host(
-            run=deploy_main.run_in(self.checkout),
+            run=self.run,
             deploy=self.deploy,
             marker=self.marker,
             metrics=self.metrics,
@@ -124,13 +131,13 @@ def upgrading_until(lab: Lab, done_at: float) -> deploy_main.Host:
     clock = Clock()
     host = lab.host()
     host.clock, host.sleep = clock, clock.sleep
-    real_run = host.run
 
     def run(command: list[str]) -> subprocess.CompletedProcess[str]:
-        if command[0] == "systemctl":
-            return subprocess.CompletedProcess(command, int(clock() >= done_at), "", "")
-        assert clock() >= done_at, f"{command} ran during the upgrade"
-        return real_run(command)
+        lab.upgrade = "inactive" if clock() >= done_at else "activating"
+        assert command[0] == "systemctl" or lab.upgrade == "inactive", (
+            f"{command} ran during the upgrade"
+        )
+        return lab.run(command)
 
     host.run = run
     return host
