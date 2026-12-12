@@ -2,7 +2,7 @@
 # the CLI version, the cloudflare group of uv.lock, and the provider plugin that group's
 # pulumi-cloudflare names: the read-only container downloads nothing.
 FROM python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
-COPY --from=pulumi/pulumi-base:3.279.0@sha256:81a86bf931cea63ac2b08801b5b88acad2f63a152c69423fb02b02b4ebcd24ad /pulumi/bin/pulumi /usr/local/bin/pulumi
+COPY --from=pulumi/pulumi-base:3.280.0@sha256:e34b2d5cd6b86aa69ae65197df3e52ce94b61a56fbd5e090ab69debe2ecc579d /pulumi/bin/pulumi /usr/local/bin/pulumi
 COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /tmp/uv
 COPY pyproject.toml uv.lock /tmp/project/
 RUN /tmp/uv export --project /tmp/project --frozen --only-group cloudflare --no-emit-project -o /tmp/requirements.txt \
