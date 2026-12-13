@@ -33,6 +33,11 @@
       "automerge": true
     },
     {
+      "description": "Its security fixes ship as plain patch releases that no vulnerability alert covers (2026.12.2 replaced orjson inside the image), so the 3-day wait would hold them back.",
+      "matchPackageNames": ["homeassistant/home-assistant"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
       "groupName": "python",
       "matchDepNames": ["python"]
     },
