@@ -58,9 +58,15 @@
       "minimumReleaseAge": "0 days"
     },
     {
-      "description": "A digest update is a re-pushed tag, the way a hijacked image or Action gets in, so it waits 3 days from the push. Its pull request opens at once, so one the wait holds (a registry with no push time, or pushes closer than 3 days apart) shows instead of going quiet.",
+      "description": "A digest update is a re-pushed tag, the way a hijacked image gets in. Docker Hub times it from the push, so it waits 3 days; its pull request opens at once, so one the wait holds (a registry with no push time, or pushes closer than 3 days apart) shows instead of going quiet.",
       "matchUpdateTypes": ["digest"],
       "internalChecksFilter": "none"
+    },
+    {
+      "description": "An Action's re-pushed tag ages from its original release, so the wait never holds it. Actions are pinned to exact versions, so a digest update is only ever a moved tag, and it waits for Colin.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": false
     },
     {
       "description": "Both run as root on the host (OBI privileged, Home Assistant on its network), so a re-pushed tag waits for Colin.",
