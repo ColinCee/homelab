@@ -1,7 +1,7 @@
 services:
   # Metrics and the alert rules (prometheus/; docs/adr/0001-observability-stack.md). Alloy writes to it.
   prometheus:
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     restart: unless-stopped
     read_only: true
     command:
@@ -569,7 +569,7 @@ services:
   # (host-metrics/prometheus.yml), and writes to Prometheus. On the host's network for the probes' reason; the host may
   # reach a container, so it writes to Prometheus's fixed address on host-writes.
   host-metrics:
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     restart: unless-stopped
     command:
       - --agent
