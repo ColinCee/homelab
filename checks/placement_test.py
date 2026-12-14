@@ -15,7 +15,8 @@ from conftest import ROOT, is_test, tracked
 
 # A new top-level folder is added here with its one job, or not at all.
 FOLDERS = {
-    ".github": "the workflows, the fc-cache action and the agent skills",
+    ".agents": "the agent skills",
+    ".github": "the workflows and the fc-cache action",
     "docs": "the architecture, recovery and decision records",
     "stacks": "each Compose stack the deploy brings up, with its programs, units and config",
     "ci-runner": "the Firecracker CI runner the host installs",

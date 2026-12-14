@@ -28,7 +28,7 @@ def _commit(repo: Path, files: list[str]) -> str:
         (["AGENTS.md"], ["AGENTS.md"]),
         (["stacks/observability/compose.yaml"], ["stacks/observability/compose.yaml"]),
         (["checks/ci.py", "docs/recovery.md"], ["checks/ci.py"]),
-        ([".github/skills/homelab-oncall/SKILL.md"], [".github/skills/homelab-oncall/SKILL.md"]),
+        ([".agents/skills/homelab-oncall/SKILL.md"], [".agents/skills/homelab-oncall/SKILL.md"]),
         (["stacks/observability/alertmanager/alertmanager.yml"],
          ["stacks/observability/alertmanager/alertmanager.yml"]),
     ],

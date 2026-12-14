@@ -20,7 +20,7 @@ BASELINE = Path("docs-size.json")
 def docs() -> list[Path]:
     """The tracked Markdown files the cap covers."""
     out = subprocess.run(
-        ["git", "ls-files", "README.md", "AGENTS.md", "docs/*.md", ".github/skills/*/SKILL.md"],
+        ["git", "ls-files", "README.md", "AGENTS.md", "docs/*.md", ".agents/skills/*/SKILL.md"],
         check=True,
         capture_output=True,
         text=True,

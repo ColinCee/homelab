@@ -129,7 +129,7 @@ A wrong level is fixed in the program, else mapped for one service in
 | `week` | Something is running out or slipping | No mention |
 
 **Incidents.** The [relay](../stacks/observability/incidents/relay.py) gives each rule one #incidents post and
-starts a claude.ai routine on it ([`homelab-oncall`](../.github/skills/homelab-oncall/SKILL.md)), which reads the
+starts a claude.ai routine on it ([`homelab-oncall`](../.agents/skills/homelab-oncall/SKILL.md)), which reads the
 gateway at `observe.colincheung.dev`; its environment adds the logins. It acts as Colin, merging only fixes that run
 no code ([`agent_scope.py`](../checks/agent_scope.py)): a guard against mistakes, not his login.
 
