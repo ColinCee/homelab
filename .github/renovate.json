@@ -1,30 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    "docker:enableMajor",
-    "helpers:pinGitHubActionDigests"
-  ],
-  "automerge": true,
-  "automergeType": "pr",
-  "platformAutomerge": false,
-  "minimumReleaseAge": "3 days",
-  "vulnerabilityAlerts": {
-    "minimumReleaseAge": "0 days"
-  },
-  "lockFileMaintenance": {
-    "description": "pyproject.toml asks for ranges (ruff>=…), so only a weekly lock refresh moves uv.lock to the latest releases: without it ty sat 7 months behind.",
-    "enabled": true,
-    "schedule": ["before 6am on monday"]
-  },
+  "extends": ["github>ColinCee/renovate-config", "docker:enableMajor"],
   "packageRules": [
     {
       "matchCategories": ["docker"],
       "pinDigests": true
-    },
-    {
-      "matchUpdateTypes": ["major"],
-      "automerge": false
     },
     {
       "description": "Home Assistant's major version is the year, so its January release is a routine update.",
@@ -51,22 +31,6 @@
       "description": "Collaborators publish it too, but checks/signed_images.py fails its update unless the flight tracker's main build, which only Colin's review merges to, signed it.",
       "matchPackageNames": ["ghcr.io/colincee/flight-tracker-at-home/backend"],
       "automerge": true
-    },
-    {
-      "description": "Lock file refreshes and pins carry no release time either, so the 3-day wait would hold them forever.",
-      "matchUpdateTypes": ["lockFileMaintenance", "pin", "pinDigest"],
-      "minimumReleaseAge": "0 days"
-    },
-    {
-      "description": "A digest update is a re-pushed tag, the way a hijacked image gets in. Docker Hub times it from the push, so it waits 3 days; its pull request opens at once, so one the wait holds (a registry with no push time, or pushes closer than 3 days apart) shows instead of going quiet.",
-      "matchUpdateTypes": ["digest"],
-      "internalChecksFilter": "none"
-    },
-    {
-      "description": "An Action's re-pushed tag ages from its original release, so the wait never holds it. Actions are pinned to exact versions, so a digest update is only ever a moved tag, and it waits for Colin.",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["digest"],
-      "automerge": false
     },
     {
       "description": "Both run as root on the host (OBI privileged, Home Assistant on its network), so a re-pushed tag waits for Colin.",
