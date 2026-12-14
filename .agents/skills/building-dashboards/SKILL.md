@@ -1,6 +1,6 @@
 ---
 name: building-dashboards
-description: Edit or design homelab dashboards: Grafana's pages, from Git. Use when changing dashboard JSON, a panel's query, or how a page looks.
+description: Edit or design homelab dashboards, Grafana's pages, from Git. Use when changing dashboard JSON, a panel's query, or how a page looks.
 ---
 
 # Dashboards
