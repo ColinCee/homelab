@@ -33,9 +33,9 @@
       "automerge": true
     },
     {
-      "description": "Its security fixes ship as plain patch releases that no vulnerability alert covers (2026.12.2 replaced orjson inside the image), so the 3-day wait would hold them back.",
+      "description": "Its security fixes ship as plain patch releases that no vulnerability alert covers (2026.12.2 replaced orjson inside the image), so its pull request opens at once for Colin to merge early, and auto-merges only after the 3-day wait.",
       "matchPackageNames": ["homeassistant/home-assistant"],
-      "minimumReleaseAge": "0 days"
+      "internalChecksFilter": "none"
     },
     {
       "groupName": "python",
@@ -53,12 +53,17 @@
       "automerge": true
     },
     {
-      "description": "Lock file refreshes, pins and digests carry no release time either, so the 3-day wait would hold them forever.",
-      "matchUpdateTypes": ["lockFileMaintenance", "pin", "pinDigest", "digest"],
+      "description": "Lock file refreshes and pins carry no release time either, so the 3-day wait would hold them forever.",
+      "matchUpdateTypes": ["lockFileMaintenance", "pin", "pinDigest"],
       "minimumReleaseAge": "0 days"
     },
     {
-      "description": "Both run as root on the host (OBI privileged, Home Assistant on its network), and a digest update is a re-pushed tag with no wait, so theirs wait for Colin.",
+      "description": "A digest update is a re-pushed tag, the way a hijacked image or Action gets in, so it waits 3 days from the push. Its pull request opens at once, so one the wait holds (a registry with no push time, or pushes closer than 3 days apart) shows instead of going quiet.",
+      "matchUpdateTypes": ["digest"],
+      "internalChecksFilter": "none"
+    },
+    {
+      "description": "Both run as root on the host (OBI privileged, Home Assistant on its network), so a re-pushed tag waits for Colin.",
       "matchPackageNames": ["otel/ebpf-instrument", "homeassistant/home-assistant"],
       "matchUpdateTypes": ["digest"],
       "automerge": false
