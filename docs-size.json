@@ -1,8 +1,8 @@
 {
- ".github/skills/building-dashboards/SKILL.md": 670,
- ".github/skills/controlling-home-assistant/SKILL.md": 161,
- ".github/skills/homelab-oncall/SKILL.md": 524,
- ".github/skills/reaching-homelab-devices/SKILL.md": 221,
+ ".agents/skills/building-dashboards/SKILL.md": 670,
+ ".agents/skills/controlling-home-assistant/SKILL.md": 161,
+ ".agents/skills/homelab-oncall/SKILL.md": 524,
+ ".agents/skills/reaching-homelab-devices/SKILL.md": 221,
  "AGENTS.md": 188,
  "docs/adr/0001-observability-stack/results.md": 1680,
  "docs/architecture.md": 1558,

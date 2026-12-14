@@ -1,5 +1,5 @@
 """Grafana's dashboards (stacks/observability/grafana/dashboards/) keep the layout, colours, links
-and queries in .github/skills/building-dashboards/SKILL.md."""
+and queries in .agents/skills/building-dashboards/SKILL.md."""
 
 import json
 import re
