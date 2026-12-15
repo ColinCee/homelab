@@ -64,6 +64,12 @@
       "matchPackageNames": ["pulumi", "pulumi/pulumi-base"]
     },
     {
+      "description": "The CLI image is published days after the SDK, so a new version waits until both have aged rather than opening a pull request whose test fails.",
+      "matchPackageNames": ["pulumi", "pulumi/pulumi-base"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "minimumGroupSize": 2
+    },
+    {
       "description": "Its minor releases carry breaking changes to resources (docs/adr/0003-cloudflare-config.md), and a merge applies to Cloudflare at once.",
       "matchPackageNames": ["pulumi-cloudflare"],
       "automerge": false
