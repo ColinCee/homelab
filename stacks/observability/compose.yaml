@@ -47,7 +47,7 @@ services:
 
   # Logs, VictoriaLogs (ADR 0001). Flags: https://docs.victoriametrics.com/victorialogs/#list-of-command-line-flags
   logs:
-    image: victoriametrics/victoria-logs:v1.55.0@sha256:7bec543b83cbff641e4b568c6f28d8e9cd779e4eab3add9f8806c32af23ea1e1
+    image: victoriametrics/victoria-logs:v1.56.0@sha256:66f069eca6c23ac2480e4344df62e70875834d90659d54897ab8ab46380ab673
     restart: unless-stopped
     read_only: true
     command:
@@ -193,7 +193,7 @@ services:
   # worked: `up --wait` fails the deploy on an unhealthy container, and one that exited would restart in a loop. A
   # restart applies again.
   grafana-users:
-    image: python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+    image: python:3.15.3-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
     restart: unless-stopped
     command: ["sh", "-c", "python -I /users.py && touch /tmp/done; exec sleep infinity"]
     init: true
@@ -276,7 +276,7 @@ services:
   # Gives each alert one #incidents post and starts the cloud on-call agent on it; passes the watchdog on to
   # Healthchecks.io (incidents/relay.py).
   incidents:
-    image: python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+    image: python:3.15.3-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
     restart: unless-stopped
     command: ["python3", "-I", "/relay.py"]
     init: true
@@ -364,7 +364,7 @@ services:
       - read
 
   alloy:
-    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     restart: unless-stopped
     mem_limit: 1g
     # Its image's own user, with no capabilities and no host folder but what it reads, so it can read no host file
@@ -535,7 +535,7 @@ services:
   # On the host's network: the firewall admits only Tailscale and loopback, so from a Docker network the host's
   # services are out of reach.
   probes:
-    image: python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+    image: python:3.15.3-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
     restart: unless-stopped
     command: ["python", "-I", "/probes.py"]
     init: true
