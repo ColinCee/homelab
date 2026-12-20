@@ -1,6 +1,9 @@
 """The dependency PR writer (stacks/observability/dependency_prs.py) turns GitHub's open pull
 requests into dependency-prs.prom, which "A dependency update is stuck" reads."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 from stacks.observability import dependency_prs
@@ -37,3 +40,11 @@ def test_github_is_asked_for_the_repositorys_open_pull_requests(
     monkeypatch.setattr(dependency_prs.telemetry, "http_json", http_json)
     assert dependency_prs.open_prs() == []
     assert asked == ["https://api.github.com/repos/ColinCee/homelab/pulls?state=open&per_page=100"]
+
+
+def test_a_failed_run_is_retried_before_its_alerts_fire() -> None:
+    """One GitHub outage must not fire "A systemd unit failed" (15 min) or the stopped rule."""
+    unit = (Path(__file__).parent / "systemd/observability-dependency-prs.service").read_text()
+    assert re.search(r"^Restart=on-failure$", unit, re.M)
+    retry = re.search(r"^RestartSec=(\d+)min$", unit, re.M)
+    assert retry and int(retry[1]) < 15
