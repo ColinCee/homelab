@@ -7,4 +7,7 @@ Type=oneshot
 ExecStart=/usr/bin/python3 -I %h/code/homelab/stacks/observability/dependency_prs.py
 # Room for telemetry.http's three 30 s tries.
 TimeoutStartSec=3min
+# GitHub blips; a run that fails tries again before its promise's slack runs out (slos_test.py).
+Restart=on-failure
+RestartSec=5min
 Nice=10

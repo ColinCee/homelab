@@ -7,4 +7,7 @@ Type=oneshot
 ExecStart=/usr/bin/python3 -I %h/code/homelab/stacks/observability/failed_units.py
 # Two systemctl calls, well under a second.
 TimeoutStartSec=1min
+# A run that fails tries again before its promise's slack runs out (slos_test.py).
+Restart=on-failure
+RestartSec=5min
 Nice=10
