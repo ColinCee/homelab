@@ -22,14 +22,6 @@ LINE = re.compile(r"([A-Z]+)_(VERSION|SHA256|PYTHON)=(\S+)")
 GH = "https://github.com"
 
 
-def _jdk(v: str) -> str:
-    major = re.split(r"[.+]", v, maxsplit=1)[0]
-    return (
-        f"{GH}/adoptium/temurin{major}-binaries/releases/download/jdk-{v.replace('+', '%2B')}"
-        f"/OpenJDK{major}U-jdk_x64_linux_hotspot_{v.replace('+', '_')}.tar.gz"
-    )
-
-
 def pbs_url(tag: str, python: str) -> str:
     """The python-build-standalone asset ci-runner/install_host.py installs; its name carries both
     the Python version and the release tag."""
@@ -48,20 +40,13 @@ URLS: dict[str, Callable[[str], str]] = {
     "RUNNER": lambda v: (
         f"{GH}/actions/runner/releases/download/{v}/actions-runner-linux-x64-{v.removeprefix('v')}.tar.gz"
     ),
-    "NODE": lambda v: (
-        f"https://nodejs.org/dist/v{v.removeprefix('v')}/node-v{v.removeprefix('v')}-linux-x64.tar.xz"
-    ),
     "UV": lambda v: f"{GH}/astral-sh/uv/releases/download/{v}/uv-x86_64-unknown-linux-gnu.tar.gz",
-    "JDK": _jdk,
     "MISE": lambda v: f"{GH}/jdx/mise/releases/download/{v}/mise-{v}-linux-x64",
     "BUN": lambda v: (
         f"{GH}/oven-sh/bun/releases/download/bun-v{v.removeprefix('bun-v')}/bun-linux-x64.zip"
     ),
     "PNPM": lambda v: (
         f"{GH}/pnpm/pnpm/releases/download/v{v.removeprefix('v')}/pnpm-linux-x64.tar.gz"
-    ),
-    "DOCKER": lambda v: (
-        f"https://download.docker.com/linux/static/stable/x86_64/docker-{v.removeprefix('v')}.tgz"
     ),
     "COMPOSE": lambda v: f"{GH}/docker/compose/releases/download/{v}/docker-compose-linux-x86_64",
     "BUILDX": lambda v: f"{GH}/docker/buildx/releases/download/{v}/buildx-{v}.linux-amd64",

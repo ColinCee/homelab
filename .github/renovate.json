@@ -51,6 +51,13 @@
       "automerge": true
     },
     {
+      "description": "The CI VM image copies only the released tool out of these, so a tag re-pushed for its base system's fixes changes nothing and would only rebuild the VM image.",
+      "matchFileNames": ["ci-runner/rootfs/Dockerfile"],
+      "matchPackageNames": ["node", "docker", "eclipse-temurin"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
+    },
+    {
       "groupName": "uv",
       "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv"]
     },
