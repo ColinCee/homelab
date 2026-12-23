@@ -6,7 +6,7 @@ which code comments point to by section.
 Checks: `mise run check` (CI's job) before pushing. Linux-only tests: `linux_only`.
 
 - Layout: `checks/placement_test.py`. Deploy logic stays stack-name agnostic. No image polling or per-stack deploy
-  branches: Git pins images; Renovate moves them, auto-merging non-major ones after checks and its release-age gate.
+  branches: Git pins images; Renovate moves them, auto-merging non-majors and Actions after checks and release age.
 - Bind admin ports to Tailscale; host networking only when needed. Pin images, Actions.
 - Logic is Python. A workflow step is one command (`checks/ci.py`), YAML only `runs-on` and `if:`.
 - Secrets: `docs/secrets.md`.
