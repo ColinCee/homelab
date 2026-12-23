@@ -65,8 +65,10 @@
       "enabled": false
     },
     {
+      "description": "mise.toml and stacks/tunnel/cloudflare.Dockerfile share one uv update; ci-runner/versions.env stays in CI tools.",
       "groupName": "uv",
-      "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv"]
+      "matchManagers": ["mise", "dockerfile"],
+      "matchPackageNames": ["astral-sh/uv", "astral/uv"]
     },
     {
       "description": "The tests run the stack's Prometheus and Alloy from mise.toml, at its images' versions.",
