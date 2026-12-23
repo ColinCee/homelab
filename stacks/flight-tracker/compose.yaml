@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/colincee/flight-tracker-at-home/backend:latest@sha256:65648b73b3b81bd355d0ee5e3b5ca8282722ca8ed34461e264ec7975e0f838b6
+    image: ghcr.io/colincee/flight-tracker-at-home/backend:latest@sha256:1c5975a577690baaf6572f00540bb45687eb7dd83395235d997d408301724cc5
     restart: unless-stopped
     # Its new container serves before the old one stops (stacks/deploy/deploy.py, START_FIRST), so a
     # deploy fails no request through the tunnel.
