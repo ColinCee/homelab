@@ -59,8 +59,8 @@ and how fast: [ADR 0002](adr/0002-ci-runner.md).
 | `[self-hosted, linux, x64, homelab-fc]` | Its size by load ([`vms.py`](../ci-runner/supervisor/vms.py), `vm_size`); the repo's cache disk |
 | add `fc-cache-<owner>--<name>` | Another served repo's cache disk |
 
-- The image carries the usual tools ([`rootfs/`](../ci-runner/rootfs/), versions in
-  [`versions.env`](../ci-runner/versions.env)), so a job needs no setup actions. Each VM gets its repo's cache disk
+- The image carries the tools ([`rootfs/`](../ci-runner/rootfs/), versions there and in
+  [`versions.env`](../ci-runner/versions.env)), so jobs need no setup actions. Each VM gets its repo's cache disk
   at `/cache`, from the default branch's last green push, 6 GiB free; a job saves it with
   [`fc-cache`](../.github/actions/fc-cache/action.yml) as its last step. Do not also restore GitHub's caches.
 - Served, with no other writer: private repos the token sees, and `PUBLIC_REPOS`

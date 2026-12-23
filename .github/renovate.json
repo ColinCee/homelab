@@ -4,9 +4,9 @@
   "rebaseWhen": "behind-base-branch",
   "packageRules": [
     {
-      "description": "One pull request for the CI VMs' tools: main must be up to date to merge, so separate ones took days. Node, the JDK and Docker have no hash Renovate can move, so they would hold back the rest; SOPS is the deploy's.",
-      "matchFileNames": ["ci-runner/versions.env"],
-      "matchPackageNames": ["!node", "!java-jdk", "!docker/cli", "!astral-sh/python-build-standalone", "!getsops/sops"],
+      "description": "One pull request for the CI VMs' tools: main must be up to date to merge, so separate ones took days. SOPS is the deploy's.",
+      "matchFileNames": ["ci-runner/versions.env", "ci-runner/rootfs/Dockerfile"],
+      "matchPackageNames": ["!astral-sh/python-build-standalone", "!getsops/sops"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "CI tools"
     },
@@ -56,6 +56,13 @@
       "matchPackageNames": ["astral-sh/python-build-standalone"],
       "matchUpdateTypes": ["major"],
       "automerge": true
+    },
+    {
+      "description": "The CI VM image copies only the released tool out of these, so a tag re-pushed for its base system's fixes changes nothing and would only rebuild the VM image.",
+      "matchFileNames": ["ci-runner/rootfs/Dockerfile"],
+      "matchPackageNames": ["node", "docker", "eclipse-temurin"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
     },
     {
       "groupName": "uv",

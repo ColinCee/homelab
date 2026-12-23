@@ -1,8 +1,15 @@
 # Root filesystem for the CI microVMs, built with Docker and exported to ext4 by
 # build-rootfs.sh. Boots Ubuntu's own kernel with systemd as init. No SSH server,
 # no host keys, no credentials: each VM learns its job from Firecracker's MMDS.
-# The tools jobs need are baked in (pinned in versions.env) and package caches
-# come from the repo's cache disk at /cache.
+# The tools jobs need are baked in (pinned here and in versions.env) and package
+# caches come from the repo's cache disk at /cache.
+#
+# Node, Docker's engine and the JDK come from their official images: Renovate has no
+# source for their downloads' hashes, but moves an image's tag and digest together.
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node
+FROM docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c AS docker
+FROM eclipse-temurin:25.0.5_8-jdk-resolute@sha256:1ba05eab8e59bad9cbc9c6294b5c4a1d71150cfd00a5cdf04e67bb36a0a10916 AS jdk
+
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 RUN apt-get update \
@@ -50,18 +57,19 @@ RUN apt-get update \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Tools jobs would otherwise download every time. Node goes where setup-node
-# looks first (the runner's tool cache); Python where uv looks for it.
-ARG NODE_VERSION
-ARG NODE_SHA256
+# looks first (the runner's tool cache), and on the jobs' PATH with the JDK;
+# Python where uv looks for it.
 ARG UV_VERSION
 ARG UV_SHA256
 ARG PYTHON_VERSION
-RUN v=${NODE_VERSION#v} \
- && curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v$v/node-v$v-linux-x64.tar.xz" \
- && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c --quiet \
- && mkdir -p "/opt/hostedtoolcache/node/$v/x64" \
- && tar -xJf /tmp/node.tar.xz --strip-components 1 -C "/opt/hostedtoolcache/node/$v/x64" \
- && touch "/opt/hostedtoolcache/node/$v/x64.complete" && rm /tmp/node.tar.xz \
+RUN --mount=type=bind,from=node,source=/usr/local,target=/node \
+    v=$(/node/bin/node --version) && v=${v#v} \
+ && mkdir -p "/opt/hostedtoolcache/node/$v/x64/bin" \
+ && cp -a /node/include /node/lib /node/share "/opt/hostedtoolcache/node/$v/x64/" \
+ && cp -a /node/bin/node /node/bin/npm /node/bin/npx "/opt/hostedtoolcache/node/$v/x64/bin/" \
+ && touch "/opt/hostedtoolcache/node/$v/x64.complete" \
+ && echo "/opt/hostedtoolcache/node/$v/x64/bin:/opt/jdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" > /opt/runner/.path \
+ && chown runner:runner /opt/runner/.path \
  && curl -fsSL -o /tmp/uv.tgz \
       "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
  && echo "${UV_SHA256}  /tmp/uv.tgz" | sha256sum -c --quiet \
@@ -75,14 +83,8 @@ RUN v=${NODE_VERSION#v} \
  && printf 'RUNNER_TOOL_CACHE=/opt/hostedtoolcache\nUV_PYTHON_INSTALL_DIR=/opt/uv-python\n' >> /opt/runner/.env
 
 # A JDK (Eclipse Temurin) for Java and Gradle jobs, at JAVA_HOME=/opt/jdk.
-ARG JDK_VERSION
-ARG JDK_SHA256
-RUN v=${JDK_VERSION} \
- && curl -fsSL -o /tmp/jdk.tgz \
-      "https://github.com/adoptium/temurin${v%%[.+]*}-binaries/releases/download/jdk-$(echo "$v" | sed 's/+/%2B/')/OpenJDK${v%%[.+]*}U-jdk_x64_linux_hotspot_$(echo "$v" | tr + _).tar.gz" \
- && echo "${JDK_SHA256}  /tmp/jdk.tgz" | sha256sum -c --quiet \
- && mkdir /opt/jdk && tar -xzf /tmp/jdk.tgz --strip-components 1 -C /opt/jdk && rm /tmp/jdk.tgz \
- && echo 'JAVA_HOME=/opt/jdk' >> /opt/runner/.env
+COPY --from=jdk /opt/java/openjdk /opt/jdk
+RUN echo 'JAVA_HOME=/opt/jdk' >> /opt/runner/.env
 
 # mise (it installs the tools a repo's mise.toml lists), bun, pnpm, the GitHub
 # CLI, gitleaks, and Docker with its buildx and compose plugins, all under
@@ -96,8 +98,6 @@ ARG BUN_VERSION
 ARG BUN_SHA256
 ARG PNPM_VERSION
 ARG PNPM_SHA256
-ARG DOCKER_VERSION
-ARG DOCKER_SHA256
 ARG COMPOSE_VERSION
 ARG COMPOSE_SHA256
 ARG BUILDX_VERSION
@@ -116,9 +116,6 @@ RUN curl -fsSL -o /usr/local/bin/mise \
  && echo "${PNPM_SHA256}  /tmp/pnpm.tgz" | sha256sum -c --quiet \
  && mkdir /usr/local/lib/pnpm && tar -xzf /tmp/pnpm.tgz -C /usr/local/lib/pnpm && rm /tmp/pnpm.tgz \
  && ln -s /usr/local/lib/pnpm/pnpm /usr/local/bin/pnpm \
- && curl -fsSL -o /tmp/docker.tgz "https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_VERSION#v}.tgz" \
- && echo "${DOCKER_SHA256}  /tmp/docker.tgz" | sha256sum -c --quiet \
- && tar -xzf /tmp/docker.tgz --strip-components 1 -C /usr/local/bin && rm /tmp/docker.tgz \
  && mkdir -p /usr/local/lib/docker/cli-plugins \
  && curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
       "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-x86_64" \
@@ -138,23 +135,23 @@ RUN curl -fsSL -o /usr/local/bin/mise \
  && chmod 0755 /usr/local/bin/mise /usr/local/bin/bun /usr/local/bin/gh /usr/local/bin/gitleaks \
       /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/lib/docker/cli-plugins/docker-buildx \
  && groupadd --system docker && usermod -aG docker runner
+# No containerd: the engine runs its own, as in Docker's image.
+COPY --from=docker /usr/local/bin/docker /usr/local/bin/dockerd /usr/local/bin/docker-init /usr/local/bin/docker-proxy \
+     /usr/local/bin/containerd-shim-runc-v2 /usr/local/bin/ctr /usr/local/bin/runc /usr/local/bin/
 COPY docker.socket docker.service /etc/systemd/system/
 RUN systemctl enable docker.socket
 
 # Actions the CI repos use, unpacked where the runner looks before downloading
-# (<owner>_<repo>/<commit>/<the archive's own folder>), and Node and the JDK on the
-# jobs' PATH. The runner's user owns the actions: one like claude-code-action installs its
-# packages into its own folder when it runs, and root-owned copies failed every agent job
-# (5 Nov). Each VM is thrown away after one job, so nothing a job changes there carries over.
+# (<owner>_<repo>/<commit>/<the archive's own folder>). The runner's user owns them: one like
+# claude-code-action installs its packages into its own folder when it runs, and root-owned
+# copies failed every agent job (5 Nov). Each VM is thrown away after one job, so nothing a job changes there carries over.
 ARG CACHED_ACTIONS
 RUN for a in ${CACHED_ACTIONS}; do \
       repo=${a%@*}; sha=${a#*@}; dir="/opt/actions-cache/$(echo "$repo" | tr / _)/$sha"; \
       mkdir -p "$dir" && curl -fsSL "https://api.github.com/repos/$repo/tarball/$sha" | tar -xz -C "$dir"; \
     done \
  && chown -R runner:runner /opt/actions-cache \
- && printf 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/opt/actions-cache\nACTIONS_RUNNER_SYMLINK_CACHED_ACTIONS=true\n' >> /opt/runner/.env \
- && echo "/opt/hostedtoolcache/node/${NODE_VERSION#v}/x64/bin:/opt/jdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" > /opt/runner/.path \
- && chown runner:runner /opt/runner/.path
+ && printf 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/opt/actions-cache\nACTIONS_RUNNER_SYMLINK_CACHED_ACTIONS=true\n' >> /opt/runner/.env
 
 # The job guard ci-boot hooks into the runner, root-owned so no job can change it.
 COPY runner_job_guard.py /usr/local/lib/homelab/
