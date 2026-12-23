@@ -16,20 +16,21 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-# Seconds per file alone on a CI VM (12 Nov); an unlisted file is about LIGHT. Out of date numbers
-# only unbalance the shares a little.
+# Seconds per file alone on a CI VM, its imports included (23 Dec); an unlisted file is about LIGHT.
+# Stale numbers leave one shard long, near RUN_LIMIT: 24 s beside 18 s on 2 CPUs by then.
 HEAVY = {
-    "update_test.py": 2.2,
-    "alert_rules_test.py": 1.6,
-    "deploy_test.py": 1.4,
-    "fc_cache_test.py": 1.0,
-    "dashboards_test.py": 0.8,
-    "pin_only_test.py": 0.76,
-    "install_host_test.py": 0.75,
-    "gateway_test.py": 0.7,
-    "versions_hash_test.py": 0.66,
+    # 5.3 s on 4 idle cores, but its promtools take 14 CPU-seconds.
+    "alert_rules_test.py": 6.0,
+    "telemetry_test.py": 3.0,
+    "cloudflare_test.py": 2.5,
+    "deploy_test.py": 2.4,
+    "update_test.py": 2.1,
+    "alloy_test.py": 1.6,
+    "deploy_main_test.py": 1.4,
+    "relay_properties_test.py": 1.2,
+    "gateway_test.py": 0.4,
 }
-LIGHT = 0.4
+LIGHT = 0.1
 # Under the 4096 characters GitHub keeps of an annotation, with room for escaping.
 TIMES_CHARS = 3500
 NO_TESTS = 5

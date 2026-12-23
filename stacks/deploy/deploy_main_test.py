@@ -2,14 +2,12 @@ import hashlib
 import hmac
 import http.client
 import subprocess
-import threading
 from collections.abc import Iterator
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
-from conftest import git
+from conftest import git, serve
 from stacks.deploy import deploy_main, doorbell
 
 
@@ -182,8 +180,7 @@ def bell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[int,
     (tmp_path / "github_webhook_secret").write_bytes(KEY + b"\n")
     monkeypatch.setattr(doorbell, "RING", ring)
     monkeypatch.setattr(doorbell.telemetry, "SECRETS", tmp_path)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), doorbell.Doorbell)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    server = serve(doorbell.Doorbell)
     yield server.server_port, ring
     server.shutdown()
 

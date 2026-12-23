@@ -4,7 +4,6 @@ http, RequestHandler), and every program importing the module can find it
 
 import ast
 import email.message
-import http.server
 import json
 import logging
 import re
@@ -12,7 +11,6 @@ import shlex
 import stat
 import subprocess
 import sys
-import threading
 import urllib.error
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -23,7 +21,7 @@ import telemetry
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from conftest import ROOT, linux_only, programs, tracked, units
+from conftest import ROOT, linux_only, programs, serve, tracked, units
 
 # Before conftest's sent_traces stands in for it.
 SEND_TRACES = telemetry.send_traces
@@ -235,8 +233,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     ANSWERS.clear()
     SEEN.clear()
     PATHS.clear()
-    httpd = http.server.HTTPServer(("127.0.0.1", 0), Server)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    httpd = serve(Server)
     yield f"http://127.0.0.1:{httpd.server_port}"
     httpd.shutdown()
 

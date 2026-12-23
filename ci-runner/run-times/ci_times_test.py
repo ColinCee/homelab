@@ -2,10 +2,8 @@
 own runs as metrics, and others' runs' own words kept out."""
 
 import email.message
-import http.server
 import json
 import tempfile
-import threading
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -14,6 +12,8 @@ import ci_times
 import pytest
 import telemetry
 import yaml
+
+from conftest import serve
 
 COLIN = {"id": ci_times.OWNER_ID, "login": "ColinCee"}
 OTHER = {"id": 1, "login": "someone"}
@@ -308,12 +308,6 @@ def test_a_bad_or_unfinished_log_still_gives_its_phases() -> None:
     assert {"key": "ended", "value": {"stringValue": "no"}} in spans["task: test"]["attributes"]
 
 
-def serve(handler: type[telemetry.RequestHandler]) -> str:
-    server = http.server.HTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{server.server_port}"
-
-
 def test_a_log_is_read_through_its_signed_link_without_the_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -332,7 +326,7 @@ def test_a_log_is_read_through_its_signed_link_without_the_token(
 
         def log_message(self, format: str, *args: object) -> None: ...
 
-    store = serve(Store)
+    store = f"http://127.0.0.1:{serve(Store).server_port}"
     answers = iter([(302, "/signed"), (404, ""), (302, "/never-written"), (500, ""), (500, "")])
 
     class GitHub(telemetry.RequestHandler):
@@ -344,8 +338,7 @@ def test_a_log_is_read_through_its_signed_link_without_the_token(
 
         def log_message(self, format: str, *args: object) -> None: ...
 
-    api = serve(GitHub)
-    monkeypatch.setattr(ci_times, "API", api)
+    monkeypatch.setattr(ci_times, "API", f"http://127.0.0.1:{serve(GitHub).server_port}")
     monkeypatch.setattr(ci_times.time, "sleep", lambda s: None)
     logs = ci_times.github_logs("secret")
     assert logs(1) == "the log" and seen == [None]

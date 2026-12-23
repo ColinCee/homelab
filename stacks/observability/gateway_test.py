@@ -10,7 +10,6 @@ import os
 import socket
 import subprocess
 import tempfile
-import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,7 +18,7 @@ from typing import Any
 import pytest
 import telemetry
 
-from conftest import STACKS, linux_only, tool
+from conftest import STACKS, linux_only, serve, tool
 
 STACK = STACKS / "observability"
 
@@ -58,10 +57,7 @@ def store(name: str) -> http.server.ThreadingHTTPServer:
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Store)
-    # A short poll, so shutdown() returns at once.
-    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
-    return server
+    return serve(Store)
 
 
 def run_gateway(port: int, upstreams: dict[str, int], **passwords: str) -> subprocess.Popen[bytes]:
