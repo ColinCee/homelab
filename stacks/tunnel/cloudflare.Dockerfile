@@ -3,7 +3,7 @@
 # pulumi-cloudflare names: the read-only container downloads nothing.
 FROM python:3.15.3-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
 COPY --from=pulumi/pulumi-base:3.281.0@sha256:70d8edf99ba2c6a7418bd4d2576d78511692163393c2e15dbd77ca277bb5480c /pulumi/bin/pulumi /usr/local/bin/pulumi
-COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /tmp/uv
+COPY --from=astral/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /tmp/uv
 COPY pyproject.toml uv.lock /tmp/project/
 RUN /tmp/uv export --project /tmp/project --frozen --only-group cloudflare --no-emit-project -o /tmp/requirements.txt \
     && pip install --no-cache-dir --root-user-action ignore --require-hashes -r /tmp/requirements.txt \
