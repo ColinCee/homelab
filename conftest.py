@@ -4,11 +4,13 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Generator, Mapping
 from functools import cache
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from time import monotonic
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pytest
 import yaml
@@ -16,12 +18,15 @@ from hypothesis import settings
 
 from checks import test_shards
 
+if TYPE_CHECKING:
+    import telemetry
+
 # CI's time limits, which fail the run in CI: one test process's run (checks/test_shards.py runs
-# one per core) at about twice today's, and one test's own body (a sleep, a timeout, a container
-# started per test). Shared fixtures count in the run. Raise one only in a pull request saying why.
-# Both are own_seconds: waiting counts, but not the time the host gave the VM's CPUs to other VMs
-# or services (13 Nov: two VMs at once took every shard from 15 s to 30 s). So while other VMs run,
-# a test that only computes gets up to about twice the limit before it fails.
+# one per core; alone on a CI VM the longest takes about 20 s on 2 CPUs), and one test's own body (a
+# sleep, a timeout, a container started per test). Shared fixtures count in the run. Raise one only
+# in a pull request saying why.
+# Neither counts the time the host gave the VM's CPUs to other VMs or services (13 Nov: two VMs at
+# once took every shard from 15 s to 30 s): run_seconds and own_seconds.
 RUN_LIMIT = 30.0
 TEST_LIMIT = 5.0
 
@@ -36,38 +41,58 @@ CALLS: dict[str, float] = {}
 
 
 class Mark(NamedTuple):
-    """A moment: seconds on the clock and of this process's CPU (with its finished children's),
-    and the whole machine's seconds stolen by the host and of CPU it got (all zero off Linux)."""
+    """A moment: seconds on the clock, of this process's CPU (with its finished children's) and of
+    its wait for a CPU other processes held, and the whole machine's seconds stolen by the host and
+    of CPU it got (the last three zero off Linux)."""
 
     wall: float
     cpu: float
+    queued: float
     stolen: float
     busy: float
 
 
-def mark(stat: Path = Path("/proc/stat")) -> Mark:
+def mark(stat: Path = Path("/proc/stat"), schedstat: Path = Path("/proc/self/schedstat")) -> Mark:
     # The clock bound at import, which a test faking time.monotonic does not change.
     wall, used = monotonic(), os.times()
     try:
         fields = stat.read_text(encoding="ascii").split("\n", 1)[0].split()
     except OSError:
         fields = []
+    try:
+        # The main thread's nanoseconds on a CPU, then waiting for one.
+        queued = int(schedstat.read_text(encoding="ascii").split()[1]) / 1e9
+    except OSError:
+        queued = 0.0
     # The CPUs' total, in USER_HZ (100 a second): user nice system idle iowait irq softirq steal.
     ticks = [int(f) / 100 for f in fields[1:9]] if fields[:1] == ["cpu"] else [0.0] * 8
     busy = ticks[0] + ticks[1] + ticks[2] + ticks[5] + ticks[6]
     cpu = used.user + used.system + used.children_user + used.children_system
-    return Mark(wall, cpu, ticks[7], busy)
+    return Mark(wall, cpu, queued, ticks[7], busy)
+
+
+def stolen_share(start: Mark, end: Mark) -> float:
+    """The part of the CPU time the machine wanted that the host gave to others."""
+    stolen = end.stolen - start.stolen
+    wanted = end.busy - start.busy + stolen
+    return stolen / wanted if wanted > 0 else 0.0
 
 
 def own_seconds(start: Mark, end: Mark) -> float:
-    """Wall seconds less what the host took from this process: the machine's stolen share of the
-    seconds it was on a CPU, so a test that only waits gets nothing off. A VM's process CPU time
-    includes steal (13 Nov: shards 63.5 s, the VM's own 35.4 s), and children's CPU time can run
-    side by side, so it counts at most the wall time."""
-    wall, cpu = end.wall - start.wall, end.cpu - start.cpu
-    wanted = end.busy - start.busy + end.stolen - start.stolen
-    share = (end.stolen - start.stolen) / wanted if wanted > 0 else 0.0
-    return wall - share * max(0.0, min(cpu, wall))
+    """A test's wall seconds less the stolen share of those it was on a CPU or queued for one, so a
+    test that only waits gets nothing off. A VM's process CPU time includes steal (13 Nov: shards
+    63.5 s, the VM's own 35.4 s), and children's CPU time can run side by side, so both count at
+    most the wall time."""
+    wall = end.wall - start.wall
+    on_cpu = end.cpu - start.cpu + end.queued - start.queued
+    return wall - stolen_share(start, end) * max(0.0, min(on_cpu, wall))
+
+
+def run_seconds(start: Mark, end: Mark) -> float:
+    """A run's wall seconds less the stolen share of them all. Counting only its CPU time failed
+    passing runs on 23 Dec (24 s alone, up to 38 s beside other VMs): its children's queue for a CPU
+    cannot be read, and a busy host also slows each CPU second."""
+    return (end.wall - start.wall) * (1 - stolen_share(start, end))
 
 
 STARTED = [mark()]
@@ -103,7 +128,15 @@ def over_limits(run_seconds: float, calls: dict[str, float]) -> list[str]:
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    over = over_limits(own_seconds(STARTED[0], mark()), CALLS)
+    end, first = mark(), STARTED[0]
+    print()
+    print(
+        "MEASURE",
+        os.environ.get("VARIANT"),
+        " ".join(f"{n}={getattr(end, n) - getattr(first, n):.2f}" for n in Mark._fields),
+        f"own={own_seconds(first, end):.2f} run={run_seconds(first, end):.2f} tests={len(TIMES)}",
+    )
+    over = over_limits(run_seconds(first, end), CALLS)
     for line in over:
         print()
         print(f"{line}. Make it faster, or raise the limit here in a pull request saying why.")
@@ -242,6 +275,14 @@ def linux_only(why: str) -> None:
     if os.environ.get("CI"):
         pytest.fail(f"needs Linux ({why}), which CI runs")
     pytest.skip(f"needs Linux: {why}", allow_module_level=True)
+
+
+def serve(handler: type[telemetry.RequestHandler]) -> ThreadingHTTPServer:
+    """A test's HTTP server on a free local port. It polls often, so its shutdown() returns at
+    once: serve_forever's own 0.5 s was 3 s of every run."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+    return server
 
 
 class NoGitHub:
