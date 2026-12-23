@@ -4,6 +4,13 @@
   "rebaseWhen": "behind-base-branch",
   "packageRules": [
     {
+      "description": "One pull request for the CI VMs' tools: main must be up to date to merge, so separate ones took days. Node, the JDK and Docker have no hash Renovate can move, so they would hold back the rest; SOPS is the deploy's.",
+      "matchFileNames": ["ci-runner/versions.env"],
+      "matchPackageNames": ["!node", "!java-jdk", "!docker/cli", "!astral-sh/python-build-standalone", "!getsops/sops"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "CI tools"
+    },
+    {
       "matchCategories": ["docker"],
       "pinDigests": true
     },
@@ -73,7 +80,8 @@
     {
       "description": "Its minor releases carry breaking changes to resources (docs/adr/0003-cloudflare-config.md), and a merge applies to Cloudflare at once.",
       "matchPackageNames": ["pulumi-cloudflare"],
-      "automerge": false
+      "automerge": false,
+      "groupName": null
     },
     {
       "groupName": "alloy",
