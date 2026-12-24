@@ -234,7 +234,7 @@ dev = [
 
 [package.metadata.requires-dev]
 cloudflare = [
-    { name = "pulumi", specifier = "==3.281.0" },
+    { name = "pulumi", specifier = "==3.282.0" },
     { name = "pulumi-cloudflare", specifier = "==6.25.0" },
 ]
 dev = [
@@ -485,7 +485,7 @@ wheels = [
 
 [[package]]
 name = "pulumi"
-version = "3.281.0"
+version = "3.282.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "debugpy" },
@@ -502,7 +502,7 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3a/c9/f24f9fa06de7805909d95a85c1e48a10507a7d421a95c1f913763885c3f7/pulumi-3.281.0-py3-none-any.whl", hash = "sha256:cf79e579c90466d76698a65cf081accac62bef7c4cc09d100e2d3b377d50377b", size = 471823, upload-time = "2026-12-16T13:40:44.902Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/e4/2226e2717d2737252d444490fd823d5ef4bb6ff3c16ed4c1ebd8440fef65/pulumi-3.282.0-py3-none-any.whl", hash = "sha256:477378b55da3765ef3eedcc15288af89c1380233b93304a1235372d9e78c4f05", size = 489834, upload-time = "2026-12-20T15:24:45.184Z" },
 ]
 
 [[package]]
