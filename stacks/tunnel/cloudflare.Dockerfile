@@ -1,7 +1,7 @@
 # The shared Python image (mise.toml's version) with the Pulumi CLI from its own image, whose tag is
 # the CLI version, the cloudflare group of uv.lock, and the provider plugin that group's
 # pulumi-cloudflare names: the read-only container downloads nothing.
-FROM python:3.15.3-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
+FROM python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 COPY --from=pulumi/pulumi-base:3.283.0@sha256:adfbad56c99c2b5adac6ff5f29265b2d4d32c43c39320edf901a21c0591fba1b /pulumi/bin/pulumi /usr/local/bin/pulumi
 COPY --from=astral/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /tmp/uv
 COPY pyproject.toml uv.lock /tmp/project/
