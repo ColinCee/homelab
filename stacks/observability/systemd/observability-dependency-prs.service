@@ -7,4 +7,8 @@ Type=oneshot
 ExecStart=/usr/bin/python3 -I %h/code/homelab/stacks/observability/dependency_prs.py
 # Room for telemetry.http's three 30 s tries.
 TimeoutStartSec=3min
+# A GitHub outage outlasting those tries would otherwise leave the unit failed and the file stale for the
+# hour until the next run, firing "A systemd unit failed" and "Dependency update check stopped".
+Restart=on-failure
+RestartSec=5min
 Nice=10
