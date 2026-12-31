@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from conftest import programs
 from stacks.observability.prometheus import slos
@@ -61,6 +62,29 @@ def test_a_timers_interval_is_read_from_its_schedule(
     timer = tmp_path / "x.timer"
     timer.write_text(f"[Timer]\n{schedule}\n", encoding="utf-8")
     assert slos.timer_interval(timer) == seconds
+
+
+def retry_s(service: str) -> int | None:
+    """How soon a failed run of a service starts again, or None when it waits for its timer."""
+    if not re.search(r"^Restart=(on-failure|always)$", service, re.M):
+        return None
+    wait = re.search(r"^RestartSec=(\S+)$", service, re.M)
+    return slos.seconds(wait[1]) if wait else 0
+
+
+def test_a_writer_that_reaches_the_network_retries_within_its_slack() -> None:
+    """A promise left at one missed run fires on a single failed run, as when GitHub answered one
+    hourly dependency check with 503s; a writer with a network retries first, while its file is
+    still within LATE_SLACK."""
+    entries = yaml.safe_load(slos.CATALOGUE.read_text(encoding="utf-8"))["slos"]
+    for entry in entries:
+        if "timer" not in entry or "late" in entry or "metric" in entry:
+            continue
+        service = (slos.ROOT / entry["timer"]).with_suffix(".service").read_text(encoding="utf-8")
+        if re.search(r"^PrivateNetwork=yes$", service, re.M):
+            continue
+        wait = retry_s(service)
+        assert wait is not None and wait <= slos.LATE_SLACK / 2, entry["timer"]
 
 
 def test_a_schedule_it_cannot_read_needs_every(tmp_path: Path) -> None:
