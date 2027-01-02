@@ -3,8 +3,8 @@ revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.15' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -235,7 +235,7 @@ dev = [
 
 [package.metadata.requires-dev]
 cloudflare = [
-    { name = "pulumi", specifier = "==3.283.0" },
+    { name = "pulumi", specifier = "==3.284.0" },
     { name = "pulumi-cloudflare", specifier = "==6.25.0" },
 ]
 dev = [
@@ -484,7 +484,7 @@ wheels = [
 
 [[package]]
 name = "pulumi"
-version = "3.283.0"
+version = "3.284.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "debugpy" },
@@ -501,7 +501,7 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/fc/cfeb6f5a56b872263d4adae786f8fccbbbd25fc24651b301fcf0a83ca182/pulumi-3.283.0-py3-none-any.whl", hash = "sha256:82c1adc6d4b9ae90b387939776820a1dc81cbcbd0eccf3edd21ab3b4ad1e8f2e", size = 494040, upload-time = "2026-12-23T03:23:39.034Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/c4/fd4844ad25229c4436cfd4c7810717f48fc35beb73c5b3e7f41533e5743e/pulumi-3.284.0-py3-none-any.whl", hash = "sha256:9c29e366f986305eee92d8080232f49099bc0bb96265752a49af020177d910b6", size = 494058, upload-time = "2026-12-30T03:11:41.096Z" },
 ]
 
 [[package]]
